@@ -1,0 +1,6 @@
+{
+  "target": "game/gameValues/GV_Peace.json",
+  "ops": [
+    { "op": "set", "path": "$.PEACE_TAKE_PROVINCES_FROM_ALLIES", "value": true }
+  ]
+}

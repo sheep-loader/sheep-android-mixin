@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>sheep.mod</groupId>
+    <artifactId>sheep-loader-parent</artifactId>
+    <version>0.6.0</version>
+  </parent>
+  <artifactId>sheep-mobile-runtime</artifactId>
+  <name>sheep-mobile-runtime</name>
+  <description>Android runtime injected into patched APKs: public mod folder, overlay, DEX mod loader, MobileHooks and sheep-api bootstrap.</description>
+
+  <properties>
+    <android.jar>/opt/android-sdk/platforms/android-36/android.jar</android.jar>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>sheep.mod</groupId>
+      <artifactId>sheep-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>sheep.mod</groupId>
+      <artifactId>sheep-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.badlogicgames.gdx</groupId>
+      <artifactId>gdx</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.google.android</groupId>
+      <artifactId>android</artifactId>
+      <version>36</version>
+      <scope>system</scope>
+      <systemPath>${android.jar}</systemPath>
+      <optional>true</optional>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

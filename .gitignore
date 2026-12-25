@@ -1,0 +1,26 @@
+# Build output
+target/
+**/target/
+build/
+dist/
+*.class
+
+# Generated runtime DEX (built by scripts/build-mobile-runtime.sh)
+sheep-mobile-patcher/src/main/resources/sheep/mobile/runtime.dex
+
+# Runtime libraries are not committed (see README: fetch-runtime-libs)
+runtime-libs/
+
+# Logs and IDE / local state
+*.log
+.idea/
+*.iml
+.vscode/
+.sheep/
+.DS_Store
+
+# Never commit game files or packaged game binaries
+*.apk
+*.dex
+aoh3.exe
+aoh3.jar

@@ -1,0 +1,170 @@
+# Sheep Mobile（安卓端修改工具 + 手机运行时）0.6.0
+
+Sheep Mobile 由两部分组成：
+
+1. **修改工具（对外分发的唯一产物）**：`sheep-mobile-patcher.jar`，在桌面 CLI / GUI 中读取**用户自己提供的** APK，在本地生成一个已经注入运行时的新 APK 并重新签名。
+2. **手机运行时**：编译为 `sheep-mobile-runtime.dex`，嵌入修改工具并在改包时作为 `classes2.dex`（或下一个 `classesN.dex`）写入输出 APK。
+
+> 发布包**只包含工具和运行时**，不包含任何 APK、游戏类、游戏资源或改好的成品 APK。工具不会修改输入 APK（输出必须另存）；请只对自己合法拥有的游戏 APK 使用。
+
+---
+
+## 1. 快速开始
+
+### 1.1 检测 APK 兼容性
+
+```bash
+java -jar sheep-mobile-patcher.jar info <游戏.apk>
+# 或安装后通过 CLI：
+java -jar sheep-mod/.sheep/bin/sheep-cli.jar mobile info <游戏.apk>
+```
+
+检查内容：包名/版本、DEX 数量与类数、PairIP 状态、33 个 Hook 目标是否齐全、是否已经打过补丁。要修改的 APK 必须满足：
+
+- 是 Age of History 3（`age.of.history3.lukasz.jakowski`）的完整 APK（v1.035 已验证）；
+- **PairIP 的完整性校验已失效**（`SignatureCheck.verifyIntegrity` 为空返回、`VMRunner.invoke` 返回 null）。对仍启用 PairIP 的官方 APK 重新签名会导致其启动失败，工具会直接拒绝并说明原因，不负责绕过 Google 许可；
+- 必需 Hook `AA_Game.create()V` 与 `FileManager.loadFile(String)` 存在（可选 Hook 缺失只记录、不阻止修改）。
+
+### 1.2 生成修改版 APK
+
+```bash
+java -jar sheep-mobile-patcher.jar patch <游戏.apk> -o <输出.apk>
+```
+
+可用选项：
+
+| 选项 | 说明 |
+|---|---|
+| `-o, --output <apk>` | 输出路径；默认 `<输入>-sheep.apk`；不允许与输入相同 |
+| `--ks <keystore>` / `--ks-pass <pw>` / `--key-alias <alias>` | 使用已有 keystore；不传则使用工具默认密钥 `~/.sheep/mobile/keystore.p12`（首次运行自动用 `keytool` 生成 RSA 2048 自签名密钥） |
+| `--mod-dir <path>` | 手机上的 mod 目录，默认 `/storage/emulated/0/sheep-mod`；非默认值会写入 APK 的 `assets/sheep-mobile-dir.txt` |
+| `--dry-run` | 只做检查，不写输出 |
+
+输出 APK 会：
+
+- 把 33 个目标方法重命名为 `sheep$orig$<方法名>`，追加同名包装方法调用 `sheep.mobile.MobileHooks`；
+- 加入运行时 DEX（`classes2.dex` 等）和标记 `META-INF/sheep-mobile.json`；
+- 在 `AndroidManifest.xml` 中加入 `MANAGE_EXTERNAL_STORAGE`、`READ_EXTERNAL_STORAGE(maxSdk=32)`、`WRITE_EXTERNAL_STORAGE(maxSdk=29)` 和 `requestLegacyExternalStorage="true"`；
+- 使用 `apksig` 做 APK Signature Scheme v2 重签名（minSdk 26 / Android 8.0+ 不需要 v1；`apksigner verify` 已验证通过）。
+
+**安装前必须卸载旧版**（签名密钥不同；官方版或其它 testkey 改版都不能直接覆盖）。卸载会清空应用内部存档，请先在游戏内备份/导出需要的存档。
+
+### 1.3 安装并授权
+
+1. 把输出 APK 传到手机并安装。
+2. 首次启动会弹出提示并跳转到“所有文件访问权限”设置页（Android 11+）；打开《历史时代3》的开关后返回游戏。Android 8–10 会请求普通存储权限。
+3. 如果返回时游戏已经启动，会提示“已获得存储权限，请重新启动游戏以加载 Mod”；重新打开一次即可。
+4. 未授权时加载器安静降级：游戏原样运行，不加载任何 mod，不会崩溃。
+
+### 1.4 公共 mod 目录
+
+```text
+/storage/emulated/0/sheep-mod/
+├─ <mod-id>/mod.json                  # 数据 mod 文件夹
+├─ <mod-id>/patches/...               # JSON 补丁
+├─ <mod-id>/game/...  map/...  ui/... # 覆盖文件（游戏内相对路径）
+├─ <name>.jar                         # DEX 代码 mod（内含 mod.json + classes.dex）
+├─ sheep-mobile.properties            # 可选：safeMode=true / disabledMods=id1,id2
+├─ config.json                        # 可选：与桌面相同的 disabled / order（兼容）
+└─ .sheep/
+   ├─ logs/latest.log                 # 运行日志
+   ├─ cache/overlay/                  # 合并后的临时文件
+   └─ config/<mod-id>/                # 每个 mod 的配置目录
+```
+
+- 识别规则与桌面一致：`sheep-mod/` 下只识别**含 `mod.json` 的文件夹**和**严格以 `.jar` 结尾的文件**；`xxx.jar.bak`、`xxx.jar.disabled` 等不会被识别。
+- 数据 mod 的 `mod.json` 需声明兼容手机适配器，例如 `"game": ["aoh3-android-*"]`（或 `"*"`）；`game: ["aoh3-win32-*"]` 的桌面专属 mod 不会在手机加载。
+- 覆盖与补丁同时通过 `Gdx.files.internal(...)` 和 `FileManager.loadFile(...)` 生效；原 APK 内资源只读，不会被写回。
+
+### 1.5 代码 mod 与 pack-mod
+
+手机上的代码 mod 必须是 **DEX jar**（`mod.json` + `classes.dex`，可选 `classes2.dex`）。用同一份 `sheep-api` 源码编译出来的普通 JVM mod jar 可用工具转换：
+
+```bash
+java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
+```
+
+- 使用内置的 R8/D8（`--min-api 26`）把 `.class` 转成 `classes.dex`，保留 `mod.json` 和资源文件，移除 `.class`。
+- 手机运行时通过 `InMemoryDexClassLoader` 从内存加载 DEX，按依赖顺序调用 `ModInitializer.onLoad(LoaderContext)`。
+- 手机上 `sheep-api` 是运行时内置的，**不要**在 `mod.json` 中声明 `"dependencies": {"sheep.api": ...}`，也**不要**把 `sheep/api/*` 打进 mod jar；`sheep.loader.*` 同样由运行时提供。
+- 普通 JVM jar（只有 `.class` 没有 `classes.dex`）会给出 `use 'sheep mobile pack-mod'` 的错误提示并被跳过。
+- 单个代码 mod 初始化失败只记录错误并跳过，不影响其它 mod 与游戏本体。
+- `examples/example-mobile-code-mod` 是可转换的代码 mod 示例；`examples/example-mobile-code-mod-android.jar` 是已转换好的结果。`examples/example-mobile-data-mod/` 是数据 mod 示例（把 `GV_Peace.json` 的 `PEACE_TAKE_PROVINCES_FROM_ALLIES` 设为 `true`）。
+
+### 1.6 图形管理器
+
+`sheep-manager`（`java -jar sheep-installer.jar gui`）新增“手机端 / Mobile (Android)”页签：
+
+- 选择游戏 APK、输出 APK、手机公共 mod 目录、可选 keystore 与密码；
+- 一键执行“检测兼容性 / 生成修改版 APK / 转换 mod jar”；
+- 修改工具在独立子进程中运行（默认 `-Xmx1g`，可用 `-Dsheep.mobile.heap=2g` 调整），结果显示在页签日志区。
+
+---
+
+## 2. 适配的事件（33 个包装方法）
+
+与桌面 `SheepHooks` 同名同参数，通过 `GameHooks` / `sheep-api` 发布：
+
+- 生命周期：`AA_Game.create/render/dispose`（`GameReadyEvent`、`FrameEvent`、`GameShutdownEvent`）
+- 时间：`Game_Calendar.updateDateNextTurn`、`GameThread.updateNewMonth/updateNewYear`、`Game_Calendar.nextDays`（`DateChangedEvent`、`MonthChangedEvent`、`YearChangedEvent`、`TurnEndEvent`、`TurnStartEvent`）
+- 存档/读档/剧本：`SaveGameManager.Save_1`、`Menu_LoadSavedGame.loadAction`（并在调用 `NewGame.initNewGame` 前插入读档标记）、`MapScenarios.loadScenario_64`、`NewGame.initNewGame`（`SaveGameEvent`、`LoadGameEvent`、`ScenarioLoadedEvent`、`NewGameStartedEvent`、`SaveLoadedEvent`）
+- 界面：`MenuManager.setViewID/setViewIDWithoutAnimation`、`Menu.actionElement`（`MenuOpenEvent`、`MenuCloseEvent`、`NativeElementClickEvent` 及 ScreenId 映射）
+- 外交：`DiplomacyManager.declareWar/whitePeace`、10 个 `(II)V` 外交动作、`addMilitaryAccess`（`WarDeclaredEvent`、`PeaceMadeEvent`、`DiplomacyActionEvent`）
+- 省份/军队：`Province.addBuildingConstruction/addNewBuilding`、`Civilization.recruitArmy/newMove`（`BuildingQueuedEvent`、`BuildingCompletedEvent`、`RecruitQueuedEvent`、`ArmyMoveOrderedEvent`）
+- 文件覆盖：`FileManager.loadFile` 先查覆盖层
+- 手机专用：`AndroidLauncher.onCreate` 返回时调用 `MobileHooks.onLauncherCreated(activity)` 做权限引导
+
+运行时还会调用 `SheepApiRuntime.onGameReady/onFrame/onShutdown/onDateChanged/onMonthChanged/onYearChanged`，等价于桌面 Mixin 的对应回调；`Scheduler.runOnMainThread` 在每帧 `render` 回调中排空队列。
+
+**不支持**：Mixin / 任意 ASM 字节码 mod（ART 没有运行时类转换；`mod.json` 带 `mixins` 的 mod 会被拒绝并给出原因）、桌面 Steam 相关分支（Android 上 `CFG.isDesktop()` 为 false，本来不会执行）。`EconomyIncomeEvent` 依赖的桌面 Mixin 未在手机端接入。
+
+---
+
+## 3. 运行与排错
+
+- 日志：`/storage/emulated/0/sheep-mod/.sheep/logs/latest.log`（上一轮在 `previous.log`），同时可用 `adb logcat -s SheepMobile` 查看关键提示。
+- 禁用 mod：在 `sheep-mobile.properties` 写 `disabledMods=mod.a,mod.b`；安全模式写 `safeMode=true`（仍初始化 API 并写日志，但不加载任何 mod、不安装覆盖层）。
+- 权限未授予：`.sheep/logs` 不会创建（公共目录不可写），看 logcat 或系统设置中的“所有文件访问权限”。
+- 修改 APK 后无法启动：
+  1. 确认输入 APK 的 PairIP 已被停用（`info` 显示 `PairIP: neutralized`）；
+  2. 确认已卸载旧版并用新密钥签名后的 APK 安装；
+  3. 用 `--dry-run` 查看 Hook 报告；若输出日志都没有 `.sheep/logs`，检查存储权限。
+- 运行时失败不会让游戏崩溃：启动阶段任何异常都会被捕获，记录日志并进入“无 mod 原版模式”。
+
+---
+
+## 4. 从源码构建（需要 Android SDK build-tools 与平台 android.jar）
+
+环境变量 `ANDROID_HOME`（默认 `/opt/android-sdk`）或直接设置 `D8`、`ANDROID_JAR`、`GDX_JAR`。
+
+```bash
+# 限制 CPU 与内存的构建命令示例（2 核、Maven 最大堆 1.5G、单线程）：
+taskset -c 0,1 env MAVEN_OPTS="-Xmx1536m -XX:ActiveProcessorCount=2" \
+  mvn -q -T1 -pl sheep-core,sheep-api,sheep-mobile-runtime,sheep-mobile-patcher -am package -DskipTests
+
+# 生成运行时 DEX（需要 d8 与 android.jar）：
+bash scripts/build-mobile-runtime.sh
+
+# 仅运行手机运行时单元测试：
+taskset -c 0,1 env MAVEN_OPTS="-Xmx1g -XX:ActiveProcessorCount=2" \
+  mvn -q -T1 -pl sheep-mobile-runtime -am test
+
+# 可选：对真实 APK 的集成测试（较慢，重打包约 780MB）：
+taskset -c 0,1 env MAVEN_OPTS="-Xmx2g -XX:ActiveProcessorCount=2" \
+  mvn -q -T1 -pl sheep-mobile-patcher -am test \
+  -Dsheep.test.apk=/path/to/inner.apk
+```
+
+`scripts/package.sh` 会依次编译 core/api/runtime → 生成运行时 DEX → 打包全部模块 → 复制 `sheep-mobile-patcher.jar`、示例与文档 → 用修改工具把示例代码 mod 转成 DEX jar → 运行发布守卫。
+
+发布守卫会检查：发布包内没有任何 `.apk`/游戏类/游戏资源，`sheep-mobile-patcher.jar` 内嵌 `sheep/mobile/runtime.dex`，工具 jar 中不允许出现 `aoc/`、`com/badlogic/` 等游戏/引擎类。
+
+---
+
+## 5. 已知限制与风险
+
+- 输入 APK 仅验证过 v1.035（玄星汉化/ANZ 改版内层 APK）；新版游戏如类/方法签名变化，`info` 会列出缺失 Hook。
+- DEX 包装方法由 baksmali/smali 重写；单元与离线校验覆盖了模板和真实 APK 的重新反汇编，但**尚未在真机运行**；首个真机版本若出现 ART 校验错误请反馈 `latest.log`。
+- 运行时 DEX 为单 DEX（约 0.2 MB），通过 `classesN.dex` 追加，不改变原 `classes.dex` 的方法数上限之外的约束。
+- 重签名默认使用工具自有密钥（`~/.sheep/mobile/keystore.p12`）；请保留该文件与 `keystore.properties`，否则无法覆盖安装以后用同一工具生成的更新版。
+- 公共目录方案依赖“所有文件访问”权限；Android 11+ 用户必须在系统设置中手动开启一次。若使用 `--mod-dir` 指向其它公共路径，同样需要该权限。
