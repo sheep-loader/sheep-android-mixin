@@ -1,6 +1,6 @@
 # Sheep API 0.9.0
 
-> **Android（0.9.0）**：手机运行时内置本 API（与 PC 0.9.0 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`scripts` / `scriptSandbox` 仅桌面端可用）。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，可声明 `"dependencies": {"sheep.api": "^0.9.0"}`（运行时自动满足）。详见 `docs/MOBILE.md`。
+> **Android（0.9.0）**：手机运行时内置本 API（与 PC 0.9.0 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`scripts` / `scriptSandbox` 仅桌面端可用）。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，可声明 `"dependencies": {"sheep.api": "^0.9.0"}`（运行时自动满足）。**平台能力矩阵见 [PLATFORMS.md](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见 `docs/MOBILE.md`。
 
 `sheep-api` 采用与 Fabric 类似的三层结构：
 
@@ -327,7 +327,7 @@ Ui.settings().open(); // 直接打开设置中心（主线程）
 
 ### 3.6 脚本 Mod（JavaScript，0.9.0）
 
-- 在 `mod.json` 中声明 `"scripts": ["main.js"]`，脚本文件放在 mod 的 `scripts/` 目录；`sheep-api` 在初始化时（早于 `LoaderReadyEvent`）用 JRE 8 的 Nashorn 加载它们。
+- 在 `mod.json` 中声明 `"scripts": ["scripts/main.js"]`（路径相对 mod 根目录），脚本文件放在 mod 的 `scripts/` 目录；`sheep-api` 在初始化时（早于 `LoaderReadyEvent`）用 JRE 8 的 Nashorn 加载它们（手机端不支持 scripts）。
 - 脚本内绑定 `Sheep` 门面：`Sheep.on(eventName, fn)`、`onHook`、`onCancellableHook`、`scheduleFrames/Seconds`、`repeatFrames/Seconds`、`config`、`actions()`、`content()`、`ui()`、`playerCivilization()` 等；支持全部类型化事件名与取消 `e.cancel()`。
 - 脚本 `scripts/` 不计入 overlay 目标；脚本加载/监听器异常写入 `[script:<modId>:<file>]` 日志并禁用该脚本，不影响普通 mod。
 - 完整说明、事件名列表与示例见 [SCRIPTING.md](SCRIPTING.md)，源码示例位于仓库 `examples/example-script-mod/`（发布包不包含）。

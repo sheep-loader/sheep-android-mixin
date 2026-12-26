@@ -19,7 +19,7 @@ Fabric 风格的《文明时代 3 / Age of History 3》mod 加载器：
 > | 2024-10-25 | `aoh3.exe` | 28,748,676 | `7621b2a7874c507d5e1bd86ef0ff3edf017222e94e33fcd0eb37b94bbec5fecc` | `aoh3-win32-20241025` |
 > | 2026-12-19（Steam） | `game.jar` | 22,480,739 | `d27fbd4db0c335be1e3ae532d06f1483984f22a9538c735b2d84f4773b5c496d` | `aoh3-win32-20261219` |
 >
-> 安装器/加载器自动识别 `game.jar`（优先）或 `aoh3.exe`；16 个 Hook 类 / 55 条 Hook 在三个构建上全部命中。其他版本会自动尝试 `AdapterGenerator`，必需 Hook 缺失则拒绝安装。
+> 安装器/加载器自动识别 `game.jar`（优先）或 `aoh3.exe`；**22 个 Hook 目标类 / 67 条 Hook** 在三个构建上全部命中。其他版本会自动尝试 `AdapterGenerator`，必需 Hook 缺失则拒绝安装。
 
 ---
 
@@ -201,7 +201,7 @@ java -jar sheep-cli.jar mobile pack-mod example-mobile-code-mod.jar -o example-m
   - **性能与预检**：`EventBusImpl.hasListeners` 让无监听器时不再每帧分配 `FrameEvent`；`preflight` 校验解析后的 `.json` overlay 结果；`report` 新增 `workshop.txt`、恢复/备份/自测文件。
   - 发布包仍不包含、不安装任何示例/测试 mod；版本号 **0.9.0**。
 - **0.8.5（数据/脚本工具链与大型玩法 API 补齐）**：
-  - **脚本 mod（JavaScript / Nashorn）**：`mod.json` 可声明 `"scripts": ["main.js"]`，`sheep-api` 在 `LoaderReadyEvent` 前加载；提供 `Sheep` 门面（全部类型化事件/可取消事件、Hook、调度、独立配置、Actions、ContentLookup、UI、世界访问）；脚本错误隔离并写入 `[script:mod:file]` 日志；`scripts/` 不计入 overlay；新增 `docs/SCRIPTING.md` 与源码示例 `examples/example-script-mod/`（发布包不包含示例）。
+  - **脚本 mod（JavaScript / Nashorn）**：`mod.json` 可声明 `"scripts": ["scripts/main.js"]`（路径相对 mod 根目录），`sheep-api` 在 `LoaderReadyEvent` 前加载；提供 `Sheep` 门面（全部类型化事件/可取消事件、Hook、调度、独立配置、Actions、ContentLookup、UI、世界访问）；脚本错误隔离并写入 `[script:mod:file]` 日志；`scripts/` 不计入 overlay；新增 `docs/SCRIPTING.md` 与源码示例 `examples/example-script-mod/`（发布包不包含示例）。
   - **Overlay/补丁预检增强**：`OverlayEngine` 记录无效补丁/缺失基础文件/补丁应用失败诊断；`preflight` 输出诊断与多 mod 覆盖冲突；`doctor` 提示冲突数。
   - **大型玩法 Hook（67 条 / 22 个目标类）**：
     - AI：`AiUpdateEvent`（`AI_Manager.updateAll`）与 6 类可取消 `AiDecisionEvent`（建造/招兵/将领/核心宗教/移动/和平整编）；
@@ -227,7 +227,7 @@ java -jar sheep-cli.jar mobile pack-mod example-mobile-code-mod.jar -o example-m
   - 性能：`Civilization.all`/`Province.all`/`Army.all` 按帧快照缓存，新增 `findByTag/findByName/findByKey/ownedBy/controlledBy`；
   - UI：`ScreenIds` 覆盖 Steam `MenuManager` 全部 165 个视图字段；新增快捷键 `Ui.keybindings()`、主菜单工具栏按钮 `Ui.menuButtons()`、Mod 设置页中心 `Ui.settings()`、确认/输入对话框；`NativeUi.enqueue()` 安全修改队列；原生元素右键/悬停与可取消点击事件；`NativeButton/NativeText/NativeSlider` 补全类型化方法；
   - 每 mod 资源读取 `LoaderContext.readResource` / `ResourceManager.readModBytes/readModUtf8/modResourceExists`；`Localization.currentLocale()` 读取游戏当前语言；`Scheduler` 新增 `submit`/`callOnMainThread`/按秒任务；修复 `ModConfig` 静默失败、`FontManager` 流泄漏、`TextFormat` 本地化格式；
-  - libGDX 编译基线降到 1.10.0（Steam 运行时版本），兼容旧版 1.13.0；新增 `GameContractTest` 对三个游戏构建做反射契约校验；`HookTransformerTest`/`AdapterGeneratorTest` 覆盖 16 个目标类 / 55 条 Hook；详细说明见 `docs/API.md` 与 `docs/API_COOKBOOK.md`。
+  - libGDX 编译基线降到 1.10.0（Steam 运行时版本），兼容旧版 1.13.0；新增 `GameContractTest` 对三个游戏构建做反射契约校验；`HookTransformerTest`/`AdapterGeneratorTest` 在 0.7.0 时覆盖 16 个目标类 / 55 条 Hook（0.8.5 起已扩展到当前 22 个目标类 / 67 条 Hook）；详细说明见 `docs/API.md` 与 `docs/API_COOKBOOK.md`。
 - **仓库范围**：本仓库 `sheep-loader-android` 同时包含 PC 桌面端共享基线与手机端模块（`sheep-mobile-runtime`、`sheep-mobile-patcher`、`examples/example-mobile-*`）。PC 发布包与手机发布包都会通过发布守卫，且都**不包含**任何示例/测试 mod。
 - **共享核心**：`sheep-core` 模块承载 `OverlayEngine`、JSON 补丁、`ModResolver`、`GameHooks`、日志等纯 Java 核心；`sheep-loader`（Agent）与 `sheep-installer` 的 shaded jar 内嵌这些类，`sheep-api` 通过 `sheep-loader` 依赖使用它们；手机运行时 `sheep-mobile-runtime` 编译为 DEX 嵌入 `sheep-mobile-patcher.jar`，共享同一套 `sheep-core`/`sheep-api` 基线。与 PC 基线唯一有意的源码差异是 `ModResolver` 的 Android 重载 `resolveAndroid`：校验 DEX/Mixin 限制，并允许 `"dependencies": {"sheep.api": ...}` 由内置 API 满足。
 
@@ -300,7 +300,7 @@ done
   - `ScreenRegistry` 整屏替换：`ScreenIds` 逻辑屏幕名 + `MixinMenuManager` 取消原版绘制/点击；支持 `captureAllInput()` 控制是否阻断地图输入；支持 `restore()` 恢复原版。修复切换首帧/初始化失败时的原生界面压制逻辑，避免黑屏。
   - `NativeUi` / `NativeMenu` / `NativeElement` 反射桥接：查看当前活动的原版菜单、读取/修改元素文本、位置、可见性、点击、删除/追加/替换元素；`NativeElement.wrap(raw)` 与 `NativeElementClickEvent`。
   - 事件：`ScreenOpenEvent`、`ScreenCloseEvent`、`NativeScreenChangedEvent`。
-- 0.9.0 文档：`docs/API.md` 为完整接口参考，`docs/API_COOKBOOK.md` 为常见任务代码合集，`docs/SCRIPTING.md` 为 JavaScript 脚本 mod，`docs/RULES.md` 为声明式 JSON 规则，`docs/TESTING.md` 为 1.0 手动验收清单；mod 格式见 [docs/MOD_FORMAT.md](docs/MOD_FORMAT.md)；数据补丁见 [docs/PATCH_FORMAT.md](docs/PATCH_FORMAT.md)；语言覆盖见 [docs/LANGUAGE_FORMAT.md](docs/LANGUAGE_FORMAT.md)。
+- 0.9.0 文档：`docs/API.md` 为完整接口参考，`docs/API_COOKBOOK.md` 为常见任务代码合集，`docs/SCRIPTING.md` 为 JavaScript 脚本 mod，`docs/RULES.md` 为声明式 JSON 规则，`docs/PLATFORMS.md` 为 PC/Android 平台能力矩阵，`docs/TESTING.md` 为 1.0 手动验收清单；离线函数表网页为 `site/sheep-api/index.html`（由 `scripts/generate-api-html.py` 生成）；mod 格式见 [docs/MOD_FORMAT.md](docs/MOD_FORMAT.md)；数据补丁见 [docs/PATCH_FORMAT.md](docs/PATCH_FORMAT.md)；语言覆盖见 [docs/LANGUAGE_FORMAT.md](docs/LANGUAGE_FORMAT.md)。
 
 ---
 

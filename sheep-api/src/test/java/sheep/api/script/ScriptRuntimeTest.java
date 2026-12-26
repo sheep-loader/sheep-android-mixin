@@ -72,6 +72,16 @@ class ScriptRuntimeTest {
         assertEquals("Sheep.log('hi');", ScriptRuntime.readResourceText(dirInfo, "main.js"));
         assertThrows(java.io.IOException.class, () -> ScriptRuntime.readResourceBytes(dirInfo, "../escape.js"));
 
+        Path nested = tmp.resolve("nested-script-mod");
+        Files.createDirectories(nested.resolve("scripts"));
+        Files.write(nested.resolve("mod.json"),
+                "{\"schema\":2,\"id\":\"test.nested\",\"scripts\":[\"scripts/main.js\"]}"
+                        .getBytes(StandardCharsets.UTF_8));
+        Files.write(nested.resolve("scripts/main.js"), "Sheep.log('nested');".getBytes(StandardCharsets.UTF_8));
+        ModInfo nestedInfo = new ModInfo("test.nested", "Nested Script Mod", "1.0.0", nested, false);
+        assertEquals(Arrays.asList("scripts/main.js"), ScriptRuntime.manifestScripts(nestedInfo));
+        assertEquals("Sheep.log('nested');", ScriptRuntime.readResourceText(nestedInfo, "scripts/main.js"));
+
         Path jar = tmp.resolve("script-mod.jar");
         try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(Files.newOutputStream(jar))) {
             z.putNextEntry(new java.util.zip.ZipEntry("mod.json"));
@@ -106,6 +116,51 @@ class ScriptRuntimeTest {
         facade.dispose();
         assertFalse(GameHooks.fireCancellable(GameHooks.WAR_DECLARE_BEFORE, 7, 8));
         assertTrue(logger.errors.isEmpty(), logger.errors.toString());
+    }
+
+    @Test
+    void scriptFacadeQuotasAndDiagnosticsAreEnforced() throws Exception {
+        CaptureLogger logger = new CaptureLogger();
+        ensureRuntime(tmp, logger);
+        ScriptFacade facade = new ScriptFacade("test.quota", "main.js", logger, 1, 1, 2);
+        facade.log("one");
+        facade.log("two");
+        facade.log("three");
+        assertTrue(logger.lines.contains("[script:test.quota:main.js] one"), logger.lines.toString());
+        assertTrue(logger.lines.contains("[script:test.quota:main.js] two"), logger.lines.toString());
+        assertFalse(logger.lines.contains("[script:test.quota:main.js] three"), logger.lines.toString());
+        assertTrue(logger.lines.stream().anyMatch(s -> s.contains("log quota exceeded")), logger.lines.toString());
+
+        sheep.api.event.Subscription sub = facade.on("frame", new java.util.function.Consumer<Object>() {
+            @Override public void accept(Object event) { }
+        });
+        assertEquals(1, facade.listenerCount());
+        assertThrows(IllegalStateException.class, () -> facade.on("frame", new java.util.function.Consumer<Object>() {
+            @Override public void accept(Object event) { }
+        }));
+        sub.close();
+        assertEquals(0, facade.listenerCount());
+        sheep.api.event.Subscription sub2 = facade.on("frame", new java.util.function.Consumer<Object>() {
+            @Override public void accept(Object event) { }
+        });
+        assertEquals(1, facade.listenerCount());
+
+        sheep.api.core.Scheduler.Cancellable task = facade.scheduleFrames(2, new Runnable() {
+            @Override public void run() { }
+        });
+        assertEquals(1, facade.scheduleCount());
+        assertThrows(IllegalStateException.class, () -> facade.scheduleFrames(2, new Runnable() {
+            @Override public void run() { }
+        }));
+        task.cancel();
+
+        facade.error("boom");
+        assertEquals(1, facade.errorCount());
+        assertEquals("boom", facade.lastError());
+        assertTrue(ScriptRuntime.diagnosticsSummary().contains("active=0"), ScriptRuntime.diagnosticsSummary());
+        facade.dispose();
+        assertEquals(0, facade.listenerCount());
+        sub2.close();
     }
 
     @Test

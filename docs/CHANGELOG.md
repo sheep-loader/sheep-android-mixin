@@ -11,6 +11,13 @@
 - Samples remain source-repository-only (`examples/`); release package still ships no example/test mods.
 - Real-game/on-device validation for new UI/script/mobile features still required (see `docs/TESTING.md`).
 
+### 0.9.0 修订（2026-12-26/27）
+- **Script path consistency**: `examples/example-script-mod`, `new-mod --type script`, and docs now declare `"scripts": ["scripts/main.js"]` (paths are relative to the mod root); `ScriptRuntime` logs a concrete path hint when a script is missing; `docs/SCRIPTING.md` documents Nashorn/JRE 8 ES5 and Java-name shadowing caveats.
+- **`check-mod` file validation**: validates that declared `scripts` / `rules` files exist inside directory or jar mods, rejects absolute/`..` paths, and checks rule files are valid JSON with a `rules` array.
+- **Linux GUI blank-window workaround**: `InstallerMain` re-executes GUI launches with `_JAVA_AWT_WM_NONREPARENTING=1` when missing on Linux; `sheep-manager.sh` template exports it; fixes blank Swing windows on Niri/XWayland.
+- **API function table & platform matrix**: synced HTML/JSON generator and `site/sheep-api/` reference (16-row PC/Android capability matrix, three-build metadata, Hook/Mixin/reflection/missing classification, Java/JS/rules/Android/Mixin templates); added `docs/PLATFORMS.md`.
+- **Script quotas & observability**: `ScriptFacade` enforces per-script listener (512), scheduled-task (512) and log (5000) quotas; tracks `errorCount()/lastError()`; `ScriptRuntime.diagnosticsSummary()` is included in `SelfTest`'s scripts check.
+
 ## 0.8.5 — data/script tooling & large-gameplay API completion
 - **Script mod runtime (JavaScript / Nashorn)**: mods can declare `scripts` in `mod.json`; `sheep-api` loads scripts before `LoaderReadyEvent`, binds a `Sheep` facade (events incl. cancellable before-events, hooks, scheduling, per-mod config, actions, content, UI, world access), isolates errors per script, and excludes `scripts/` from overlay candidates. New `docs/SCRIPTING.md` + source-only `examples/example-script-mod/`.
 - **Overlay/JSON-patch preflight hardening**: `OverlayEngine` now records diagnostics for invalid patches, missing bases and failed patch applications; `preflight` reports them and load-order conflicts; `doctor` already surfaces conflict counts; `scripts/` excluded from directory/archive overlay scans.

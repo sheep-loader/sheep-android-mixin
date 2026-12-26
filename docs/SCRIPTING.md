@@ -25,7 +25,7 @@ my-script-mod/
   "loaderApi": "^0.9.0",
   "game": ["aoh3-win32-*"],
   "dependencies": { "sheep.api": "^0.9.0" },
-  "scripts": ["main.js"]
+  "scripts": ["scripts/main.js"]
 }
 ```
 
@@ -34,7 +34,13 @@ my-script-mod/
 - 脚本按 mod 加载顺序依次执行，每个脚本使用独立 `ScriptEngine` 与独立 `Sheep` 门面。
 - 脚本在 `sheep.api` 初始化时加载（**早于** `LoaderReadyEvent`），可监听 `loaderReady` / `gameReady` / 所有类型化事件。
 - 某个脚本加载或监听器抛异常时，错误会写入加载器日志（前缀 `[script:<modId>:<file>]`），该脚本被禁用，不会导致游戏崩溃。
-- 如果运行环境没有 JavaScript 引擎（非 JRE 8 且无 Nashorn），脚本 mod 会被跳过并在日志中给出警告，普通 mod 不受影响。
+- 如果运行环境没有 JavaScript 引擎（非 JRE 8 且无 Nashorn），脚本 mod 会被跳过并在日志中给出警告，普通 mod 不受影响；手机端不支持 `scripts` / `scriptSandbox`（会记录错误并跳过脚本，规则/数据/DEX mod 仍可用）。
+
+### Nashorn / JRE 8 写法注意
+
+- 游戏自带 JRE 8 使用 Nashorn，**建议按 ES5 风格书写**（`var`、`function`，避免依赖 Node/新版 V8 的语法或 API）；用 Node 做的 mock 测试不能替代 Nashorn 实测。
+- Nashorn 中 JS 内置全局对象（如 `Boolean`、`String`、`Object`、`Number`）会遮蔽同名 Java 类；需要 Java 静态字段/方法时请显式写 `Java.type('java.lang.Boolean').TRUE`、`java.lang.Boolean.TRUE` 之类，或直接用 JS 的 `true` / `false`。
+- 默认脚本可完全访问 Java 类；对不可信脚本请设置 `"scriptSandbox": true`（使用 Nashorn ClassFilter 白名单），但它不是强安全边界。
 
 ## 2. 内置 `Sheep` 门面
 
@@ -106,3 +112,17 @@ Sheep.on("aiDecision", function (e) {
 - 启动后日志（`sheep-mod/.sheep/logs/latest.log`）出现 `Loaded script mod script <modId>:<file>` 表示脚本加载成功；可在游戏内 Mod Manager（F10）查看日志尾部。
 - 发布前建议先用 `sheep-installer.jar check-mod <script-mod>` 验证 `mod.json` 与依赖。
 - 脚本源码当前无独立压缩/混淆要求；更新脚本后重启游戏即可。
+
+## 6. 配额、隔离与可观测性
+
+每个脚本 `ScriptFacade` 自带基础资源配额，防止单个脚本无限注册监听器/调度任务/刷日志：
+
+| 配额 | 默认值 | 超限行为 |
+|---|---:|---|
+| 每个脚本事件/Hook 订阅数 | 512 | 新订阅抛出 `IllegalStateException: script listener quota exceeded (...)`；关闭订阅会释放计数 |
+| 每个脚本累计调度任务数 | 512 | 新调度抛出 `IllegalStateException: script scheduled-task quota exceeded (...)` |
+| 每个脚本日志条数 | 5000 | 后续日志被抑制，并只写一次 `log quota exceeded (...)` 警告 |
+| 失败计数/最后错误 | 自动记录 | `ScriptFacade.errorCount()/lastError()`；`ScriptRuntime.diagnosticsSummary()` 汇总 `loaded/active/loadFailures/runtimeErrors/lastLoadError/lastRuntimeError`，并显示在 `SelfTest` 的 scripts 检查项中 |
+
+- 脚本加载失败（文件不存在、无 Nashorn 引擎、eval 失败）会记录到 `loadFailureCount` / `lastLoadError`，并保持单脚本隔离；其他脚本与普通 mod 不受影响。
+- **安全边界说明**：`"scriptSandbox": true` 只是 Nashorn `ClassFilter` 白名单，用于降低误用风险，不是强安全边界；脚本运行在游戏同一 JVM 内，不提供 CPU 时间/堆内存硬隔离，也没有无限循环强制终止。请只运行可信来源或经 `sign-mod`/`verify-mod` 校验的脚本；真正不可信脚本需要独立进程/权限隔离，当前不在支持范围。
