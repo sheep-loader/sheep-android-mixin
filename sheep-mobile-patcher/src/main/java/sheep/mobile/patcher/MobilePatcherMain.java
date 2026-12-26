@@ -9,6 +9,18 @@ public final class MobilePatcherMain {
     }
 
     public static void main(String[] args) {
+        if (args == null || args.length == 0) {
+            if (!java.awt.GraphicsEnvironment.isHeadless()) {
+                MobilePatcherGui.launch();
+                return;
+            }
+            usage(System.out);
+            System.exit(1);
+        }
+        if ("gui".equals(args[0])) {
+            MobilePatcherGui.launch();
+            return;
+        }
         int code = run(args, System.out, System.err);
         if (code != 0) {
             System.exit(code);
@@ -122,6 +134,7 @@ public final class MobilePatcherMain {
         out.println("  sheep-mobile-patcher patch <game.apk> [-o out.apk] [--ks file --ks-pass pass --key-alias alias]");
         out.println("                                       [--mod-dir /storage/emulated/0/sheep-mod] [--dry-run]");
         out.println("  sheep-mobile-patcher pack-mod <mod.jar> [-o out-android.jar]");
+        out.println("  sheep-mobile-patcher gui          (also opens when run with no arguments)");
         out.println("  sheep-mobile-patcher version");
         out.println();
         out.println("The tool never modifies the input APK and never bundles game files or patched APKs.");

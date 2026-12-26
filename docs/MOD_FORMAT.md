@@ -129,7 +129,7 @@
 | `entrypoint class ... was not found` | 入口类缺失 |
 | `cycle` | 循环依赖或受其阻塞 |
 
-## 7. Android 手机端 mod（0.6.0）
+## 7. Android 手机端 mod（0.9.0）
 
 手机端目录是 `/storage/emulated/0/sheep-mod/`（可在改包时用 `--mod-dir` 改默认值），布局与桌面相同，区别如下：
 

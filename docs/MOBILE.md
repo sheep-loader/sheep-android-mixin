@@ -1,4 +1,4 @@
-# Sheep Mobile（安卓端修改工具 + 手机运行时）0.6.0
+# Sheep Mobile（安卓端修改工具 + 手机运行时）0.9.0
 
 Sheep Mobile 由两部分组成：
 
@@ -10,6 +10,24 @@ Sheep Mobile 由两部分组成：
 ---
 
 ## 1. 快速开始
+
+### 1.0 独立 GUI（0.9.0）
+
+直接运行（不带参数或 `gui`）会打开独立的 Swing 图形界面；在无桌面环境下自动回退到 CLI 用法：
+
+```bash
+java -jar sheep-mobile-patcher.jar gui
+java -jar sheep-mobile-patcher.jar          # 桌面上等价于 gui
+```
+
+GUI 功能：
+
+- 选择原始 APK、输出 APK、手机 mod 目录、可选 keystore/密码/alias（留空使用默认 `~/.sheep/mobile/keystore.p12`）；
+- **1. Check compatibility**：显示包名/版本、PairIP、Hook 命中、缺失项与可修改性；
+- **2. Patch APK & sign**：后台线程执行改包与 v2 签名，完成后列出安装/授权/mod/log 步骤；
+- **Convert mod JAR -> DEX**：调用 `pack-mod` 将 JVM 代码 mod 转为 DEX jar；
+- **Open key folder**：打开默认签名密钥目录；界面提示会显示默认密钥路径。
+- 原 APK 永不被修改；失败/不兼容（PairIP active、已改过、缺必需 Hook）会阻止继续并在日志区显示原因。
 
 ### 1.1 检测 APK 兼容性
 

@@ -1,6 +1,6 @@
-# Sheep API 0.6.0
+# Sheep API 0.9.0
 
-> **Android（0.6.0）**：手机运行时内置本 API 与 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接，覆盖除 `EconomyIncomeEvent`（桌面 Mixin）外的类型化事件；手机端不支持 Mixin/ASM。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，不要声明 `sheep.api` 依赖。详见 `docs/MOBILE.md`。
+> **Android（0.9.0）**：手机运行时内置本 API 与 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接，覆盖除 `EconomyIncomeEvent`（桌面 Mixin）外的类型化事件；手机端不支持 Mixin/ASM。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，不要声明 `sheep.api` 依赖。详见 `docs/MOBILE.md`。
 
 0.2.1 把架构拆成 Fabric 风格的三层：
 
@@ -13,7 +13,7 @@ sheep-api (mod)          普通 mod，id sheep.api：事件、游戏访问、UI 
 `sheep-api.jar` 由安装器自动复制到 `sheep-mod/sheep-api.jar`，和普通 mod 一样参与依赖解析与加载顺序。使用 API 的 mod 在 `mod.json` 中声明：
 
 ```json
-"dependencies": { "sheep.api": "^0.6.0" }
+"dependencies": { "sheep.api": "^0.9.0" }
 ```
 
 ---
@@ -39,9 +39,9 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
   "schema": 2,
   "id": "example.my_mod",
   "version": "1.0.0",
-  "loaderApi": "^0.6.0",
+  "loaderApi": "^0.9.0",
   "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": "^0.6.0" },
+  "dependencies": { "sheep.api": "^0.9.0" },
   "entrypoints": { "main": "com.example.MyMod" },
   "mixins": ["example.my_mod.mixins.json"]
 }

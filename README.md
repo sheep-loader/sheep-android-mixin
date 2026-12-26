@@ -1,4 +1,4 @@
-# Sheep Mod Loader 0.6.0 for Age of History 3
+# Sheep Mod Loader 0.9.0 for Age of History 3
 
 Fabric 风格的《文明时代 3 / Age of History 3》mod 加载器：
 
@@ -143,15 +143,15 @@ FrameEvent: frames=1
 
 ---
 
-## 2.5 手机端（0.6.0 新增）：只分发修改工具
+## 2.5 手机端（0.6.0 起；0.9.0 增加独立 GUI）：只分发修改工具
 
-0.6.0 新增 `sheep-mobile-patcher.jar`（桌面 CLI + GUI“手机端”页签）和手机运行时：
+0.6.0 新增 `sheep-mobile-patcher.jar`（桌面 CLI + GUI“手机端”页签）和手机运行时；0.9.0 起 patcher 自带独立 Swing GUI（无参数或 `gui` 启动），并统一版本线到 0.9.0：
 
 - **工具只改本地 APK**：`sheep-cli.jar mobile info <apk>` 检查兼容性；`mobile patch <apk> -o out.apk` 注入 33 个 Hook 包装、运行时 DEX、公共目录权限并重签名；`mobile pack-mod <mod.jar>` 把普通 JVM 代码 mod 转成安卓 DEX mod。
 - **公共 mod 目录**：`/storage/emulated/0/sheep-mod`（首次启动引导授予“所有文件访问”权限）；数据 mod 文件夹、严格 `.jar` 的 DEX 代码 mod、`.sheep/logs/latest.log` 都在这。
 - **签名**：默认使用工具自有密钥 `~/.sheep/mobile/keystore.p12`（首次自动生成，可用 `--ks` 覆盖）；安装前须卸载旧版，存档可能丢失。
 - **不支持**：Mixin/ASM mod；仍启用 PairIP 校验的官方 APK 会被拒绝（工具不绕过 Google 许可）。
-- **GUI**：`sheep-manager` 新增“手机端”页签，可检测/生成修改版 APK/转换 mod jar（子进程 `-Xmx1g`）。
+- **GUI**：`sheep-manager` 新增“手机端”页签，可检测/生成修改版 APK/转换 mod jar（子进程 `-Xmx1g`）；`sheep-mobile-patcher.jar` 也可独立打开 GUI（`java -jar sheep-mobile-patcher.jar gui` 或桌面双击无参数），支持选择输入/输出 APK、keystore、兼容性检查、改包签名、`pack-mod` 与打开密钥目录。
 
 ```bash
 # 1) 检查并修改 APK（输出必须另存，不改输入）
