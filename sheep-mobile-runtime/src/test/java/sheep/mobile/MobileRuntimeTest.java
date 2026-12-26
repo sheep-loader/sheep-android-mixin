@@ -12,6 +12,7 @@ import sheep.loader.log.SheepLog;
 import sheep.loader.mod.ModConfig;
 import sheep.loader.mod.ModResolution;
 import sheep.loader.mod.ModResolver;
+import sheep.mobile.mixin.AndroidMixinRuntime;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -63,6 +64,7 @@ class MobileRuntimeTest {
         SheepMobileRuntime.resetForTests();
         MobileHooks.setPlatform(null);
         TestCodeMod.EVENTS.clear();
+        TestTranslatedMixinHook.CALLS.clear();
         Gdx.files = null;
     }
 
@@ -197,7 +199,100 @@ class MobileRuntimeTest {
         ModResolution r = ModResolver.resolveAndroid(modDir, adapter, ModConfig.defaults(), log);
         assertTrue(r.ordered.isEmpty());
         assertTrue(r.errors.get("mix.mod").contains("Mixin"), r.errors.toString());
+        assertTrue(r.errors.get("mix.mod").contains("pack-mod"), r.errors.toString());
         log.close();
+    }
+
+    @Test
+    void resolverAcceptsTranslatedMixinModAndRejectsMissingHookManifest() throws Exception {
+        Path modDir = tmp.resolve("resolve-translated");
+        Files.createDirectories(modDir);
+        String hooks = "{\"schema\":1,\"hooks\":[" + hookJson("h1", "aoc/kingdoms/lukasz/jakowski/AA_Game",
+                "create", "()V", "RETURN", 1000, "sheep/example/Translated", "onAfter",
+                "(Lsheep/mobile/mixin/CallbackInfo;)V") + "]}";
+        Path good = modDir.resolve("good.jar");
+        try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(good.toFile()))) {
+            put(z, "mod.json", "{\"schema\":2,\"id\":\"mix.good\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"androidMixins\":[\"sheep-hooks.json\"]}");
+            put(z, "classes.dex", "dex");
+            put(z, "sheep-hooks.json", hooks);
+        }
+        Adapter adapter = Adapter.fromJson("{\"adapterId\":\"aoh3-android-1.035\",\"gameVersion\":\"aoh3\",\"exeSha256\":\"android\",\"classHashes\":{\"x\":\"1\"},\"hooks\":[]}");
+        SheepLog log = new SheepLog(tmp.resolve("logs-resolve-translated"), "test", false);
+        ModResolution ok = ModResolver.resolveAndroid(modDir, adapter, ModConfig.defaults(), log);
+        assertEquals(1, ok.ordered.size(), ok.errors.toString());
+        assertEquals("mix.good", ok.ordered.get(0).id);
+        assertTrue(ok.errors.isEmpty(), ok.errors.toString());
+
+        Path bad = modDir.resolve("bad.jar");
+        try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(bad.toFile()))) {
+            put(z, "mod.json", "{\"schema\":2,\"id\":\"mix.bad\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"androidMixins\":[\"sheep-hooks.json\"]}");
+            put(z, "classes.dex", "dex");
+        }
+        ModResolution missing = ModResolver.resolveAndroid(modDir, adapter, ModConfig.defaults(), log);
+        assertEquals(1, missing.ordered.size());
+        assertTrue(missing.errors.containsKey("mix.bad"), missing.errors.toString());
+        assertTrue(missing.errors.get("mix.bad").contains("not found"), missing.errors.toString());
+        log.close();
+    }
+
+    @Test
+    void translatedMixinHooksDispatchThroughMobileHooksWithPriorityAndIsolation() throws Exception {
+        Path root = tmp.resolve("assets-mixin");
+        write(root.resolve("game/Test.json"), "{A: 1}");
+        Path modDir = tmp.resolve("sheep-mixin");
+        Files.createDirectories(modDir);
+        Path jar = modDir.resolve("translated.jar");
+        String hooks = "{\"schema\":1,\"hooks\":["
+                + hookJson("h.create.head", "aoc/kingdoms/lukasz/jakowski/AA_Game", "create", "()V", "HEAD", 10,
+                "sheep/mobile/TestTranslatedMixinHook", "onBeforeCreate", "(Lsheep/mobile/mixin/CallbackInfo;)V") + ","
+                + hookJson("h.create.return.high", "aoc/kingdoms/lukasz/jakowski/AA_Game", "create", "()V", "RETURN", 100,
+                "sheep/mobile/TestTranslatedMixinHook", "onAfterCreateHigh", "(Lsheep/mobile/mixin/CallbackInfo;)V") + ","
+                + hookJson("h.create.return.bad", "aoc/kingdoms/lukasz/jakowski/AA_Game", "create", "()V", "RETURN", 50,
+                "sheep/mobile/TestTranslatedMixinHook", "onThrowing", "(Lsheep/mobile/mixin/CallbackInfo;)V") + ","
+                + hookJson("h.create.return.low", "aoc/kingdoms/lukasz/jakowski/AA_Game", "create", "()V", "RETURN", 1,
+                "sheep/mobile/TestTranslatedMixinHook", "onAfterCreateLow", "(Lsheep/mobile/mixin/CallbackInfo;)V") + ","
+                + hookJson("h.turn.head", "aoc/kingdoms/lukasz/jakowski/Game_Calendar", "nextDays", "(I)V", "HEAD", 10,
+                "sheep/mobile/TestTranslatedMixinHook", "onTurnHead", "(ILsheep/mobile/mixin/CallbackInfo;)V") + ","
+                + hookJson("h.turn.return", "aoc/kingdoms/lukasz/jakowski/Game_Calendar", "nextDays", "(I)V", "RETURN", 10,
+                "sheep/mobile/TestTranslatedMixinHook", "onTurnReturn", "(ILsheep/mobile/mixin/CallbackInfo;)V")
+                + "]}";
+        try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(jar.toFile()))) {
+            put(z, "mod.json", "{\"schema\":2,\"id\":\"demo.mixin\",\"name\":\"Demo Mixin\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"androidMixins\":[\"sheep-hooks.json\"]}");
+            put(z, "classes.dex", "dex-placeholder");
+            put(z, "sheep-hooks.json", hooks);
+        }
+        Gdx.files = new FakeFiles(root.toFile());
+        FakePlatform platform = new FakePlatform(modDir.toFile(), true);
+        MobileHooks.setPlatform(platform);
+
+        MobileHooks.onGameCreate();
+        SheepMobileRuntime rt = SheepMobileRuntime.get();
+        assertNotNull(rt);
+        assertFalse(rt.isDisabled());
+        assertEquals(6, AndroidMixinRuntime.registeredHookCount());
+        assertEquals(0, AndroidMixinRuntime.failedHookCount());
+        assertEquals(Arrays.asList("create:HEAD:h.create.head"), TestTranslatedMixinHook.CALLS);
+
+        MobileHooks.onGameReady();
+        assertEquals(Arrays.asList("create:HEAD:h.create.head", "create:RETURN:high", "create:RETURN:low"),
+                TestTranslatedMixinHook.CALLS, "RETURN hooks must run by priority and a throwing hook must be isolated");
+
+        MobileHooks.onTurnBefore(7);
+        MobileHooks.onTurnAfter(7);
+        assertEquals(Arrays.asList("create:HEAD:h.create.head", "create:RETURN:high", "create:RETURN:low",
+                "turn:HEAD:7", "turn:RETURN:7"), TestTranslatedMixinHook.CALLS);
+
+        String log = new String(Files.readAllBytes(modDir.resolve(".sheep/logs/latest.log")), StandardCharsets.UTF_8);
+        assertTrue(log.contains("Registered 6 translated Android Mixin hook"), log);
+        assertTrue(log.contains("Mixin hook failed [demo.mixin:h.create.return.bad]"), log);
+        MobileHooks.onDispose();
+    }
+
+    private static String hookJson(String id, String owner, String name, String desc, String phase, int priority,
+                                   String handlerOwner, String handlerName, String handlerDesc) {
+        return "{\"id\":\"" + id + "\",\"owner\":\"" + owner + "\",\"name\":\"" + name + "\",\"desc\":\"" + desc
+                + "\",\"phase\":\"" + phase + "\",\"priority\":" + priority + ",\"backend\":\"event\",\"handler\":{"
+                + "\"owner\":\"" + handlerOwner + "\",\"name\":\"" + handlerName + "\",\"desc\":\"" + handlerDesc + "\"}}";
     }
 
     private static void put(ZipOutputStream z, String name, String text) throws IOException {

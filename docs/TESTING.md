@@ -121,7 +121,10 @@ python3 scripts/verify-release.py dist/sheep-loader-<version>
 - [ ] 真机卸载旧版 → 安装输出 APK → 授予“所有文件访问”权限。
 - [ ] 把数据 mod（从源码仓库 `examples/example-mobile-data-mod/` 复制）和 DEX 代码 mod（`pack-mod` 输出）放入 `/storage/emulated/0/sheep-mod/`，启动游戏确认 mod 生效；日志写入 `.sheep/logs/latest.log` 或 `adb logcat -s SheepMobile`。
 - [ ] 共享 0.9.0 基线：mod 声明 `"dependencies": {"sheep.api": "^0.9.0"}` 可正常加载；声明式规则（`rules`）触发日志；`SheepApi.runSelfTest()` 生成 `.sheep/reports/selftest-report.json`；修改覆盖文件后 `SheepApi.reloadData()` 能热重载数据；`SheepApi.mods()` 包含内置 `sheep.api`。
-- [ ] 脚本 mod（`scripts`）在手机端不会被加载，只记录错误并跳过，不崩溃；Mixin/ASM 带 `mixins` 的 mod 被拒绝并给出原因。
+- [ ] 脚本 mod（`scripts`）在手机端不会被加载，只记录错误并跳过，不崩溃；原始 Mixin/ASM 带 `mixins` 的 mod 被拒绝，错误信息提示用 `sheep-cli mobile pack-mod` 翻译。
+- [ ] 构建 `examples/example-mobile-mixin`（`mvn -q -pl examples/example-mobile-mixin -am package -DskipTests`），用 `java -jar sheep-mobile-patcher.jar pack-mod examples/example-mobile-mixin/target/example-mobile-mixin.jar -o example-mobile-mixin-android.jar` 翻译；输出 `mod.json` 无 `mixins`、含 `androidMixins: ["sheep-hooks.json"]` 与 `aoh3-android-*`，jar 内有 `classes.dex`、`sheep-hooks.json` 且无 `.class`。
+- [ ] 把翻译后的 `example-mobile-mixin-android.jar` 放入公共 mod 目录，启动日志出现 `Registered 1 translated Android Mixin hook(s)`，`latest.log` 出现 `[example-mobile-mixin] translated @Inject(RETURN) ran after AA_Game.create()`；`Game_Calendar.nextDays(I)` HEAD/RETURN handler 的实参捕获与异常隔离需在真机额外验证。
+- [ ] 翻译器拒绝 `@At("INVOKE")`、`@Redirect`、`@Shadow`、`@Overwrite`、`CallbackInfoReturnable`、`@Inject(cancellable=true)` 和固定映射外的方法，错误信息说明需要离线 DEX 织入/原生 ART Hook 后端（MVP 不支持）。
 - [ ] 在未授予权限/目录不存在/空目录时应用不崩溃，并给出可读提示。
 - [ ] 手机端工具签名密钥（默认 `~/.sheep/mobile/keystore.p12` + `keystore.properties`）在升级打包后保持不变，可覆盖安装旧版修改包。
 - [ ] 手机端不包含任何游戏 class/资源/JRE；发布包不包含示例/测试 mod（`examples/` 仅源码仓库），确认不分发游戏内容。

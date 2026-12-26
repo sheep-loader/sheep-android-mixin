@@ -2,13 +2,13 @@
   "meta": {
     "name": "Sheep API Function Reference",
     "version": "0.9.0",
-    "generatedAt": "2026-12-27 02:52",
+    "generatedAt": "2026-12-27 03:19",
     "platforms": [
       "PC",
       "Android"
     ],
     "source": "sheep-loader site generator",
-    "sourceCommit": "c10120d0e95b47f2e95ae4005648a6778a2ae707"
+    "sourceCommit": "73a0bef1a687206cd784e880bff91c4959158fda"
   },
   "builds": [
     {
@@ -73,8 +73,8 @@
     {
       "feature": "Mixin / ASM 任意字节码注入",
       "pc": "ok",
-      "android": "no",
-      "note": "PC 端 Agent + Mixin；ART 不支持运行时类转换"
+      "android": "partial",
+      "note": "PC 端 Agent + Mixin；Android 仅支持 pack-mod 翻译的固定 Hook @Inject HEAD/RETURN/TAIL 子集（MVP）；无 mid-method/Overwrite/Shadow/取消/改返回值/任意方法 ART Hook"
     },
     {
       "feature": "ASM 原生按钮注入（NativeUi.addButton）",

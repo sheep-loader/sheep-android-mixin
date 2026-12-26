@@ -16,6 +16,7 @@ import sheep.loader.mod.ModConfig;
 import sheep.loader.mod.ModManifest;
 import sheep.loader.mod.ModResolution;
 import sheep.loader.mod.ModResolver;
+import sheep.mobile.mixin.AndroidMixinRuntime;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -176,7 +177,7 @@ public final class SheepMobileRuntime {
             logActiveMods();
             initApi();
             for (ModManifest m : activeMods) {
-                if (!m.hasEntrypoint()) {
+                if (!m.hasEntrypoint() && !m.hasAndroidMixins()) {
                     continue;
                 }
                 loadCodeMod(m);
@@ -255,14 +256,24 @@ public final class SheepMobileRuntime {
             ClassLoader parent = modClassLoaderChain != null ? modClassLoaderChain : SheepMobileRuntime.class.getClassLoader();
             ClassLoader loader = platform.loadDex(m.id, dexFiles, parent);
             modClassLoaderChain = loader;
-            Class<?> cls = Class.forName(m.mainClass, true, loader);
-            Object instance = cls.getDeclaredConstructor().newInstance();
-            if (!(instance instanceof ModInitializer)) {
-                log.error("Mod " + m.id + ": entrypoint " + m.mainClass + " does not implement sheep.loader.api.ModInitializer");
-                return;
+            ModInitializer initializer = null;
+            if (m.hasEntrypoint()) {
+                Class<?> cls = Class.forName(m.mainClass, true, loader);
+                Object instance = cls.getDeclaredConstructor().newInstance();
+                if (!(instance instanceof ModInitializer)) {
+                    log.error("Mod " + m.id + ": entrypoint " + m.mainClass + " does not implement sheep.loader.api.ModInitializer");
+                    return;
+                }
+                initializer = (ModInitializer) instance;
             }
-            ((ModInitializer) instance).onLoad(contextFor(m));
-            log.info("Loaded code mod " + m.id + " (" + m.mainClass + ")");
+            if (m.hasAndroidMixins()) {
+                int registered = AndroidMixinRuntime.registerMod(m, loader, log);
+                log.info("Registered " + registered + " translated Android Mixin hook(s) for mod " + m.id);
+            }
+            if (initializer != null) {
+                initializer.onLoad(contextFor(m));
+                log.info("Loaded code mod " + m.id + " (" + m.mainClass + ")");
+            }
         } catch (Throwable t) {
             log.error("Failed to load code mod " + m.id + ": " + t.getMessage(), t);
         }
@@ -561,5 +572,6 @@ public final class SheepMobileRuntime {
         INSTANCE = null;
         GameHooks.clear();
         GameHooks.setDiagnostics(null);
+        AndroidMixinRuntime.clear();
     }
 }

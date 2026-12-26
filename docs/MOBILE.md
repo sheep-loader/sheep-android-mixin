@@ -111,7 +111,52 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 0.9.0 共享基线在手机运行时同样可用：声明式规则（`mod.json` 的 `"rules"`，无需 JS）、`SheepApi.runSelfTest()`（写 `.sheep/reports/selftest-report.json`）、`SheepApi.reloadData()` / `LoaderContext.reloadData()` overlay 热重载、`LoaderContext.readResource()` 每 mod 资源读取、`SheepApi.mods()` 中包含内置 `sheep.api`。DEX 代码类本身不支持热重载。
 
-### 1.6 图形管理器
+### 1.6 Mixin → Android 运行时 Hook（`pack-mod` 自动翻译，MVP）
+
+原始 JVM Mixin mod（`mod.json` 带 `mixins`、jar 内是 `.class`）仍然**不能**直接在 Android ART 上运行：`ModResolver.resolveAndroid` 会拒绝它并提示先用 PC 侧 `pack-mod` 翻译。`pack-mod` 现在会自动识别 `mixins` 并调用 `sheep-android-mixin` 翻译器（第一阶段：固定 Hook 的 `event` 后端）：
+
+```bash
+java -jar sheep-mobile-patcher.jar pack-mod example-mobile-mixin.jar -o example-mobile-mixin-android.jar
+```
+
+翻译器做的事：
+
+- 解析 Mixin 配置和 `@Mixin` 类，只接受方法级 `@Inject` + `@At("HEAD"|"RETURN"|"TAIL")`；
+- 把 handler 类改写成普通 DEX handler 类：移除 Mixin 注解、把 `CallbackInfo` 重映射为 `sheep.mobile.mixin.CallbackInfo`、类与 handler 设为可反射调用；
+- 目标方法必须命中手机端现有固定包装映射（`"backend": "event"`）；
+- 输出仍是可直接安装的 DEX jar：`mod.json` 移除 `mixins`，写入 `"androidMixins": ["sheep-hooks.json"]`，并自动补齐 `"game": [..., "aoh3-android-*"]`；jar 内包含 `classes.dex`、`sheep-hooks.json`，不再包含原始 Mixin 配置。
+
+当前固定事件后端支持的目标（`HEAD` / `RETURN` 可用性以 `AndroidMixinTargets` 为准）：
+
+| 目标方法 | `HEAD` | `RETURN` / `TAIL` |
+|---|---|---|
+| `AA_Game.create()V` | ✅ | ✅ |
+| `AA_Game.render()V` | — | ✅ |
+| `AA_Game.dispose()V` | ✅ | — |
+| `FileManager.loadFile(String)` | ✅ | — |
+| `Game_Calendar.updateDateNextTurn()V` | — | ✅ |
+| `Game_Calendar.nextDays(I)V` | ✅ | ✅ |
+| `GameThread.updateNewMonth()V` / `updateNewYear()V` | — | ✅ |
+| `SaveGameManager.Save_1()V` | ✅ | ✅ |
+| `Menu_LoadSavedGame.loadAction()V` | ✅ | — |
+| `MapScenarios.loadScenario_64()V` | — | ✅ |
+| `NewGame.initNewGame()V` | — | ✅ |
+| `Menu.actionElement(I)V` | ✅ | — |
+
+运行时 `AndroidMixinRuntime` 读取 `sheep-hooks.json`，用该 mod 的 `InMemoryDexClassLoader` 加载并绑定 handler（实例 handler 由运行时创建一次），按 `priority` 从高到低执行，单个 handler 抛异常只写日志并继续后续 hook，不中断游戏；`TAIL` 在事件后端等价于正常 `RETURN` 回调点。事件后端是只读的：handler 里修改参数只对同一分发链后续 hook 可见，不会改动原方法实参；`CallbackInfo.cancel()` 会记录 warning 并被忽略，不会阻止原方法执行。
+
+**MVP 明确不支持（翻译期直接报错，不会假装生效）**：
+
+- `@Overwrite`、`@Redirect`、`@ModifyArg/@ModifyArgs/@ModifyVariable/@ModifyConstant`，以及 `@At("INVOKE"/"FIELD"/"NEW"...)` 等 mid-method 注入（需要后续离线 DEX 织入或原生 ART Hook 后端）；
+- `@Shadow` 字段/方法、`@Accessor`/`@Invoker`；
+- `CallbackInfoReturnable.setReturnValue(...)` 返回值修改；
+- `@Inject(cancellable = true)`（需要原生 ART Hook 后端）；
+- 未落入固定映射表的任意方法/任意类（原生 ART Hook 运行时尚未实现）；
+- 原始 `mixins` 配置在手机端直接加载。
+
+示例：源码仓库 `examples/example-mobile-mixin`（`AA_Game.create()V` RETURN，handler 使用手机端可用的 `SheepApi.log()`）可用上面的 `pack-mod` 命令翻译。`examples/example-mixin-mod` 是桌面纯 Mixin 示例，其 handler 使用桌面 `SheepRuntime`，虽然也能产出翻译 jar，但手机运行时没有该桌面类，不要直接拿来装到手机。
+
+### 1.7 图形管理器
 
 `sheep-manager`（`java -jar sheep-installer.jar gui`）新增“手机端 / Mobile (Android)”页签：
 
@@ -144,7 +189,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 | 声明式 JSON 规则（`rules`） | ✅ | ✅ | 手机端仅对已接入 Hook 触发的事件生效；`cancel` 仅部分事件可用 |
 | Java API 代码 Mod | ✅ | ✅ | Android 需用 `pack-mod` 转 DEX jar 后加载 |
 | 脚本 Mod（`scripts` / `scriptSandbox`） | ✅ | ❌ | 仅 PC JVM 的 Nashorn；手机端记录错误并跳过 |
-| Mixin / ASM 任意字节码注入 | ✅ | ❌ | PC Agent + Mixin；ART 不支持运行时类转换 |
+| Mixin / ASM 任意字节码注入 | ✅ | ⚠️ | PC Agent + Mixin；Android 仅支持 `pack-mod` 翻译的固定 Hook `@Inject HEAD/RETURN/TAIL` 子集（1.6 节 MVP），mid-method/Overwrite/Shadow/取消/改返回值与任意方法仍不支持 |
 | ASM 原生按钮注入（`NativeUi.addButton`） | ✅ | ❌ | 手机端可用共享 Scene2D `Ui` API |
 | Scene2D 自定义 UI（overlay / screen / 设置页） | ✅ | ⚠️ | 共享 API；手机端需真机验证渲染与输入 |
 | 原生 UI 桥接 / Mod Manager 面板 | ✅ | ⚠️ | 共享 API；手机端原生 View 映射需真机验证 |
@@ -157,7 +202,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 | 依赖内置 `sheep.api` | ✅ | ✅ | Android 自动满足 `dependencies.sheep.api` |
 | Steam 实机 / Android 真机验收 | ⚠️ 待手动验收 | ⚠️ 待真机验收 | 自动化测试通过，但未覆盖所有交互 |
 
-**不支持**：Mixin / 任意 ASM 字节码 mod（ART 没有运行时类转换；`mod.json` 带 `mixins` 的 mod 会被拒绝并给出原因）、Nashorn JavaScript 脚本 mod（`scripts` / `scriptSandbox` 仅桌面 JVM 可用，缺失脚本引擎时只记录错误并跳过）、ASM 生成的原生按钮注入（`NativeMenuButtonRegistry` 仅桌面可用；普通 Scene2D `Ui` API 仍可用）、桌面 Steam 相关分支（Android 上 `CFG.isDesktop()` 为 false，本来不会执行）。`EconomyIncomeEvent` 依赖的桌面 Mixin 未在手机端接入。
+**不支持**：原始 Mixin 配置直接加载、mid-method `@Redirect/@ModifyArg/@At(INVOKE)`、`@Overwrite`、`@Shadow`、`@Accessor/@Invoker`、`CallbackInfoReturnable` 改返回值、`@Inject(cancellable=true)` 取消原方法以及固定映射之外的任意方法 Hook（ART 没有通用运行时类转换；`pack-mod` 翻译的 `@Inject HEAD/RETURN/TAIL` 子集见 1.6 节，原始 `mixins` mod 会被拒绝并提示翻译）、Nashorn JavaScript 脚本 mod（`scripts` / `scriptSandbox` 仅桌面 JVM 可用，缺失脚本引擎时只记录错误并跳过）、ASM 生成的原生按钮注入（`NativeMenuButtonRegistry` 仅桌面可用；普通 Scene2D `Ui` API 仍可用）、桌面 Steam 相关分支（Android 上 `CFG.isDesktop()` 为 false，本来不会执行）。`EconomyIncomeEvent` 依赖的桌面 Mixin 未在手机端接入。
 
 ---
 
@@ -209,3 +254,5 @@ taskset -c 0,1 env MAVEN_OPTS="-Xmx2g -XX:ActiveProcessorCount=2" \
 - 运行时 DEX 为单 DEX（约 0.35 MB），通过 `classesN.dex` 追加，不改变原 `classes.dex` 的方法数上限之外的约束。
 - 重签名默认使用工具自有密钥（`~/.sheep/mobile/keystore.p12`）；请保留该文件与 `keystore.properties`，否则无法覆盖安装以后用同一工具生成的更新版。
 - 公共目录方案依赖“所有文件访问”权限；Android 11+ 用户必须在系统设置中手动开启一次。若使用 `--mod-dir` 指向其它公共路径，同样需要该权限。
+- Mixin 翻译 MVP 只使用现有固定 33 个 DEX 包装点中的 13 个目标（`backend: "event"`），不是通用 ART Hook：mid-method 注入、`@Overwrite`/`@Shadow`、任意方法/构造器、取消原方法、修改参数/返回值都等待后续离线 DEX 织入后端与原生 ART Hook 运行时；翻译器对这些情况直接报错。
+- `AndroidMixinRuntime` 已在主机单元测试中覆盖注册/分发/优先级/异常隔离；尚未在 Android 真机上验证翻译后的 DEX handler 与反射绑定。发布前需要重建 `runtime.dex`（`scripts/build-mobile-runtime.sh`）并完成真机验收。

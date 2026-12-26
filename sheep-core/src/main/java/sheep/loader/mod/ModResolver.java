@@ -2,6 +2,7 @@ package sheep.loader.mod;
 
 import sheep.loader.adapter.Adapter;
 import sheep.loader.log.SheepLog;
+import sheep.loader.mixin.AndroidMixinSpec;
 import sheep.loader.util.SemVer;
 
 import java.io.IOException;
@@ -329,19 +330,26 @@ public final class ModResolver {
         return null;
     }
 
-    /** Android validation: code mods must ship classes*.dex jars; Mixin/ASM is unavailable on ART. */
+    /**
+     * Android validation: code mods must ship classes*.dex jars. Raw JVM Mixin
+     * mods are rejected with a translation hint; translated mods carry
+     * {@code androidMixins} + sheep-hooks.json and are validated against the
+     * fixed Android hook mapping.
+     */
     private static String validateAndroidCodeMod(ModManifest m) {
         if (!m.mixins.isEmpty()) {
-            return "Mixin configs are not supported on Android (ART); remove \"mixins\" from mod.json";
+            return "raw Mixin configs cannot run on Android ART; translate the mod on PC with "
+                    + "'sheep mobile pack-mod <mod.jar>' (produces a DEX mod with sheep-hooks.json) and install the translated jar";
         }
         if (m.codeJars.isEmpty()) {
             return "code mod has no code jar";
         }
+        boolean needsDex = m.hasEntrypoint() || m.hasAndroidMixins();
         boolean anyDex = false;
+        Map<String, byte[]> markerBytes = new LinkedHashMap<String, byte[]>();
         for (Path jar : m.codeJars) {
             try (ZipFile zip = new ZipFile(jar.toFile())) {
                 Enumeration<? extends ZipEntry> entries = zip.entries();
-                boolean jarDex = false;
                 while (entries.hasMoreElements()) {
                     ZipEntry entry = entries.nextElement();
                     if (entry.isDirectory()) {
@@ -352,21 +360,45 @@ public final class ModResolver {
                         return "contains JVM bytecode (" + name + "); build an Android DEX mod with 'sheep mobile pack-mod'";
                     }
                     if (name.equals("classes.dex") || (name.startsWith("classes") && name.endsWith(".dex") && name.length() > "classes.dex".length())) {
-                        jarDex = true;
+                        anyDex = true;
+                    }
+                    if (m.androidMixins.contains(name)) {
+                        markerBytes.put(name, readAllBytes(zip.getInputStream(entry)));
                     }
                 }
-                if (m.hasEntrypoint() && !jarDex) {
-                    return "code jar " + jar.getFileName() + " has no classes.dex; build an Android DEX mod with 'sheep mobile pack-mod'";
-                }
-                anyDex |= jarDex;
             } catch (IOException e) {
                 return "unable to read code jar " + jar.getFileName() + ": " + e.getMessage();
             }
         }
-        if (m.hasEntrypoint() && !anyDex) {
+        if (needsDex && !anyDex) {
             return "code mod has no classes.dex; build an Android DEX mod with 'sheep mobile pack-mod'";
         }
+        for (String cfg : m.androidMixins) {
+            byte[] bytes = markerBytes.get(cfg);
+            if (bytes == null) {
+                return "translated Android Mixin config '" + cfg + "' was not found in its code jar; re-run 'sheep mobile pack-mod'";
+            }
+            try {
+                if (AndroidMixinSpec.parse(bytes).isEmpty()) {
+                    return "translated Android Mixin config '" + cfg + "' contains no hooks";
+                }
+            } catch (IllegalArgumentException e) {
+                return "invalid translated Android Mixin config '" + cfg + "': " + e.getMessage();
+            }
+        }
         return null;
+    }
+
+    private static byte[] readAllBytes(java.io.InputStream in) throws IOException {
+        try (java.io.InputStream src = in) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = src.read(buf)) != -1) {
+                out.write(buf, 0, n);
+            }
+            return out.toByteArray();
+        }
     }
 
     private static String validateCodeMod(ModManifest m, Map<String, Set<String>> claimedClasses) {

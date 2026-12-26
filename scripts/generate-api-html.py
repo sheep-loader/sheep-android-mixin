@@ -23,7 +23,7 @@ FEATURE_MATRIX = [
     ("声明式 JSON 规则（rules）", "ok", "ok", "手机端仅对已接入 Hook 触发的事件生效；cancel 仅部分事件可用"),
     ("Java API 代码 Mod", "ok", "ok", "Android 用 pack-mod 转 DEX jar 后由 InMemoryDexClassLoader 加载"),
     ("JavaScript 脚本 Mod（scripts / scriptSandbox）", "ok", "no", "Nashorn / JRE 8，仅桌面 JVM；手机端记录错误并跳过脚本"),
-    ("Mixin / ASM 任意字节码注入", "ok", "no", "PC 端 Agent + Mixin；ART 不支持运行时类转换"),
+    ("Mixin / ASM 任意字节码注入", "ok", "partial", "PC 端 Agent + Mixin；Android 仅支持 pack-mod 翻译的固定 Hook @Inject HEAD/RETURN/TAIL 子集（MVP）；无 mid-method/Overwrite/Shadow/取消/改返回值/任意方法 ART Hook"),
     ("ASM 原生按钮注入（NativeUi.addButton）", "ok", "no", "仅桌面可用；手机端可用共享 Scene2D Ui API"),
     ("Scene2D 自定义 UI（overlay / screen / 设置页）", "ok", "partial", "共享 sheep-api；手机端需真机验证渲染与输入"),
     ("原生 UI 桥接 / Mod Manager 面板", "ok", "partial", "共享 API；手机端原生 View/菜单映射需真机验证"),
@@ -769,9 +769,10 @@ Sheep.on("turnStart", function (e) {
 });'''
     mixin_snippet = '''@Mixin(AA_Game.class)
 public abstract class ExampleLifecycleMixin {
-    @Inject(method = "create", at = @At("RETURN"))
+    @Inject(method = "create()V", at = @At("RETURN"))
     private void sheep$onCreate(CallbackInfo ci) {
-        // 任意方法注入仅 PC（Mixin/ASM）；手机端不可用
+        // PC：任意 Mixin/ASM
+        // Android：先运行 pack-mod 自动翻译；仅固定映射方法的 @Inject HEAD/RETURN/TAIL 子集（MVP）
     }
 }'''
     classification_rows = [
@@ -779,8 +780,8 @@ public abstract class ExampleLifecycleMixin {
          "67 条 Hook / 22 个目标类；HookTransformer 在三个构建上离线 ASM 校验；通过 GameHooks / SheepApi 事件暴露，部分可取消/可写返回。",
          "hook-registry / HookTransformerTest / AdapterGeneratorTest / adapters/*.json", "PC（Android 固定 33 个包装点）"),
         ("Mixin / ASM 任意注入（高级）",
-         "可在任意方法/构造器注入 @Inject/@Redirect 等，或写自定义 ASM mod；不做逐方法预校验，需要开发者自己验证描述符与兼容性。",
-         "SpongePowered Mixin + mod.json mixins 配置（不是预置函数表条目）", "仅 PC"),
+         "PC：可在任意方法/构造器注入 @Inject/@Redirect 等，或写自定义 ASM mod。Android：原始 mixins 被拒绝；pack-mod 自动翻译固定映射方法的 @Inject HEAD/RETURN/TAIL 到 event 后端（MVP，无 mid-method/Overwrite/Shadow/取消/改返回值/任意方法 ART Hook）。",
+         "SpongePowered Mixin + mod.json mixins 配置；Android 产物为 androidMixins + sheep-hooks.json", "PC 完整；Android 固定 Hook 子集"),
         ("反射调用（API / Actions / GameContractTest）",
          "由 sheep-api 的 Actions、访问器、ContentLookup、UI 桥接通过反射调用；GameContractTest 对三个支持构建校验硬编码类/字段/方法签名。",
          "SheepApi / Actions / ContentLookup / GameContractTest", "PC + Android 共享基线（部分依赖真机）"),
@@ -1068,14 +1069,14 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
           <li>只改数值/语言/JSON：<b>overlay + JSON 补丁</b>（数据 mod）</li>
           <li>规则化玩法：<b>JSON rules</b>（无需 Java/JS，无需改 DEX）</li>
           <li>复杂逻辑：<b>Java API mod</b>（手机用 <code>pack-mod</code> 转 DEX jar）</li>
-          <li>需要代码注入：<b>Mixin</b>（仅 PC）</li>
+          <li>需要代码注入：<b>Mixin</b>（PC 完整；Android 经 <code>pack-mod</code> 翻译 <code>@Inject HEAD/RETURN/TAIL</code> 固定映射子集）</li>
         </ul>
       </div>
       <div class="callout">
         <h3>平台标记</h3>
         <ul>
           <li><span class="badge both">PC · Android</span> 共享 API / 已接入手机运行时</li>
-          <li><span class="badge pc">PC</span> 仅桌面（Mixin/ASM/Nashorn 等）</li>
+          <li><span class="badge pc">PC</span> 仅桌面（任意 Mixin/ASM、Nashorn 等）</li>
           <li><span class="badge partial">PC · Android*</span> 共享能力，手机端视 UI/Hook 使用情况</li>
           <li><span class="badge android">Android</span> 手机端专属包装</li>
         </ul>
@@ -1085,7 +1086,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
 
   <section class="section" id="matrix">
     <div class="section-head"><h2>平台能力矩阵（PC vs Android）</h2><span class="anchor">能力 × 平台，避免按 PC 文档写出手机端跑不了的包</span></div>
-    <p class="section-desc">建议 mod 作者先看这张表：PC 完整支持 Mixin/ASM、脚本与 67 条 Hook；Android 为共享基线 + 固定 33 个 DEX 包装点，脚本/Mixin/ASM 原生按钮不可用，部分能力仍需真机验收。</p>
+    <p class="section-desc">建议 mod 作者先看这张表：PC 完整支持 Mixin/ASM、脚本与 67 条 Hook；Android 为共享基线 + 固定 33 个 DEX 包装点，原始 Mixin 不可直接加载，但 <code>pack-mod</code> 可自动翻译固定映射方法的 <code>@Inject HEAD/RETURN/TAIL</code> 到 event 后端（MVP）；Nashorn 脚本与 ASM 原生按钮仍不可用，部分能力仍需真机验收。</p>
     __FEATURE_MATRIX_TABLE__
   </section>
 
@@ -1111,7 +1112,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
         <pre id="code-js">__JS_SNIPPET__</pre>
       </div>
       <div class="code-card">
-        <div class="code-head"><span>Mixin 注入模板（仅 PC）</span><button class="copy-btn" data-copy-target="code-mixin">复制</button></div>
+        <div class="code-head"><span>Mixin 注入模板（PC 完整；Android 经 pack-mod 翻译子集）</span><button class="copy-btn" data-copy-target="code-mixin">复制</button></div>
         <pre id="code-mixin">__MIXIN_SNIPPET__</pre>
       </div>
     </div>
@@ -1181,7 +1182,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
   <section class="section" id="mobile">
     <div class="section-head"><h2>手机端 Hook 包装</h2><span class="anchor">sheep-mobile-patcher · MobileHookSpec</span></div>
     <p class="section-desc">修改工具对用户 APK 的一次性 DEX 注入：重命名原方法并追加包装方法调用 <code>sheep.mobile.MobileHooks</code>，再嵌入运行时 DEX。之后公共目录 <code>/storage/emulated/0/sheep-mod/</code> 下的数据 mod、规则 mod、DEX 代码 mod 由运行时加载，<b>不需要再改 DEX 本体</b>。</p>
-    <div class="note">当前手机端为固定 __MOBILE_COUNT__ 个包装点（含必需 <code>core.create</code>、<code>core.files</code>）。新增 Hook 需要重新打 APK / 更新运行时 DEX；Mixin/ASM、Nashorn 脚本、ASM 原生按钮注入不在手机端支持范围。</div>
+    <div class="note">当前手机端为固定 __MOBILE_COUNT__ 个包装点（含必需 <code>core.create</code>、<code>core.files</code>）。新增 Hook 需要重新打 APK / 更新运行时 DEX；原始 Mixin/ASM 不可直接加载，但 <code>pack-mod</code> 可将固定映射方法（13 个目标）的 <code>@Inject HEAD/RETURN/TAIL</code> 翻译为 <code>sheep-hooks.json</code> + <code>androidMixins</code> 并由 <code>AndroidMixinRuntime</code> 分发（MVP，只读 event 后端；mid-method/@Overwrite/@Shadow/取消/改返回值/任意方法 ART Hook 不支持）；Nashorn 脚本与 ASM 原生按钮注入不在手机端支持范围。</div>
     __MOBILE_HOOKS_TABLE__
   </section>
 
@@ -1204,7 +1205,8 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
           <li>一次性 APK 注入 + 运行时 DEX；公共目录 mod 动态加载（数据/规则/DEX jar）</li>
           <li>内置 <code>sheep.api</code> 自动满足 <code>"dependencies": {"sheep.api": "^0.9.0"}</code></li>
           <li>支持 JSON 规则、SelfTest、<code>reloadData</code> overlay 热重载、<code>readResource</code></li>
-          <li>不支持：Mixin/ASM 字节码 mod、Nashorn 脚本、ASM 原生按钮注入</li>
+          <li>支持 <code>pack-mod</code> 翻译的 Mixin 子集（固定映射方法的 <code>@Inject HEAD/RETURN/TAIL</code>，只读 event 后端，MVP）</li>
+          <li>不支持：原始 Mixin 直接加载、mid-method/@Overwrite/@Shadow/取消/改返回值/任意方法 ART Hook、Nashorn 脚本、ASM 原生按钮注入</li>
           <li>固定 __MOBILE_COUNT__ 个 Hook 包装点；可取消事件/完整 67 Hook 尚未全部接入，新增 Hook 需重打 APK</li>
         </ul>
       </div>

@@ -28,6 +28,7 @@ public final class ModManifest {
     public final List<String> loadAfter;
     public final String mainClass;
     public final List<String> mixins;
+    public final List<String> androidMixins;
     public final int priority;
     public final Path source;
     public final boolean archive;
@@ -35,7 +36,7 @@ public final class ModManifest {
 
     private ModManifest(String id, String name, String version, String loaderApi, List<String> gameVersions,
                         Map<String, String> dependencies, List<String> loadAfter, String mainClass, List<String> mixins,
-                        int priority, Path source, boolean archive, List<Path> codeJars) {
+                        List<String> androidMixins, int priority, Path source, boolean archive, List<Path> codeJars) {
         this.id = id;
         this.name = name;
         this.version = version;
@@ -45,6 +46,7 @@ public final class ModManifest {
         this.loadAfter = Collections.unmodifiableList(loadAfter);
         this.mainClass = mainClass;
         this.mixins = Collections.unmodifiableList(mixins);
+        this.androidMixins = Collections.unmodifiableList(androidMixins);
         this.priority = priority;
         this.source = source;
         this.archive = archive;
@@ -59,13 +61,18 @@ public final class ModManifest {
         return !mixins.isEmpty();
     }
 
+    /** True when the mod contains translated Android Mixin hooks (sheep-hooks.json). */
+    public boolean hasAndroidMixins() {
+        return !androidMixins.isEmpty();
+    }
+
     public boolean hasCodeJars() {
         return !codeJars.isEmpty();
     }
 
-    /** True when the package carries an entrypoint, Mixin configs or lib/*.jar code. */
+    /** True when the package carries an entrypoint, Mixin/translated-hook configs or lib/*.jar code. */
     public boolean hasCode() {
-        return hasEntrypoint() || hasMixins() || (!archive && hasCodeJars());
+        return hasEntrypoint() || hasMixins() || hasAndroidMixins() || (!archive && hasCodeJars());
     }
 
     /** Jars that must be visible on the system classloader (code jars of code mods). */
@@ -122,6 +129,19 @@ public final class ModManifest {
                 throw new IllegalArgumentException("invalid mixin config name '" + cfg + "'");
             }
         }
+        List<String> androidMixins = new ArrayList<String>();
+        Object rawAndroidMixins = root.get("androidMixins");
+        if (rawAndroidMixins instanceof String) {
+            androidMixins.add((String) rawAndroidMixins);
+        } else if (rawAndroidMixins != null) {
+            androidMixins.addAll(stringList(rawAndroidMixins, Collections.<String>emptyList()));
+        }
+        for (String cfg : androidMixins) {
+            String n = cfg == null ? "" : cfg.trim();
+            if (n.isEmpty() || n.startsWith("/") || n.contains("\\") || n.contains("..") || !n.endsWith(".json")) {
+                throw new IllegalArgumentException("invalid Android mixin hook config name '" + cfg + "'");
+            }
+        }
         int priority = 0;
         Object p = root.get("priority");
         if (p instanceof Number) {
@@ -148,7 +168,7 @@ public final class ModManifest {
                 codeJars.addAll(jars);
             }
         }
-        return new ModManifest(id, name, version, loaderApi, game, deps, after, mainClass, mixins, priority, source, archive, codeJars);
+        return new ModManifest(id, name, version, loaderApi, game, deps, after, mainClass, mixins, androidMixins, priority, source, archive, codeJars);
     }
 
     public static String readModJsonFromJar(Path jar) throws IOException {

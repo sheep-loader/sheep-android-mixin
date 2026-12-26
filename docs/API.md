@@ -1,6 +1,6 @@
 # Sheep API 0.9.0
 
-> **Android（0.9.0）**：手机运行时内置本 API（与 PC 0.9.0 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`scripts` / `scriptSandbox` 仅桌面端可用）。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，可声明 `"dependencies": {"sheep.api": "^0.9.0"}`（运行时自动满足）。**平台能力矩阵见 [PLATFORMS.md](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见 `docs/MOBILE.md`。
+> **Android（0.9.0）**：手机运行时内置本 API（与 PC 0.9.0 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`scripts` / `scriptSandbox` 仅桌面端可用）。PC 侧 `pack-mod` 可把方法级 `@Inject HEAD/RETURN/TAIL` 的 Mixin 子集自动翻译到现有固定 Hook（MVP；mid-method/`@Overwrite`/`@Shadow`/取消/改返回值/任意方法仍不支持，见 `docs/MOBILE.md` 1.6 节）。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，可声明 `"dependencies": {"sheep.api": "^0.9.0"}`（运行时自动满足）。**平台能力矩阵见 [PLATFORMS.md](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见 `docs/MOBILE.md`。
 
 `sheep-api` 采用与 Fabric 类似的三层结构：
 
@@ -349,7 +349,8 @@ Ui.settings().open(); // 直接打开设置中心（主线程）
 
 - 发布包**不包含**示例/测试 mod，安装器也不会安装它们；以下示例仅位于源码仓库的 `examples/` 模块中，供开发和测试自行构建：
   - `examples/example-code-mod`（依赖 `sheep.api`）：使用每 mod 独立 `config.json`、记录生命周期/经济/可取消宣战事件、添加自定义 HUD overlay；设置 `SHEEP_EXAMPLE_CUSTOM_MENU=1` 时启用实验性自定义主菜单替换。
-  - `examples/example-mixin-mod`（不依赖 `sheep.api`）：纯 Mixin mod。
+  - `examples/example-mixin-mod`（不依赖 `sheep.api`）：纯桌面 Mixin mod。
+  - `examples/example-mobile-mixin`：可用 `pack-mod` 自动翻译的 Android Mixin 子集示例（`AA_Game.create()V` RETURN）。
   - `examples/example-data-mod`：覆盖层 JSON 补丁示例。
 - 常见任务代码片段见 [API_COOKBOOK.md](API_COOKBOOK.md)。
 

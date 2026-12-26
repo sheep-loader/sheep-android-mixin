@@ -3,6 +3,8 @@ package sheep.mobile;
 import com.badlogic.gdx.files.FileHandle;
 import sheep.api.core.SheepApiRuntime;
 import sheep.loader.api.GameHooks;
+import sheep.loader.mixin.AndroidMixinTargets;
+import sheep.mobile.mixin.AndroidMixinRuntime;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -14,11 +16,31 @@ import java.util.List;
  * same hook schedule drives both runtimes. Every public method is fail-safe.
  */
 public final class MobileHooks {
+    private static final String AA_GAME = "aoc/kingdoms/lukasz/jakowski/AA_Game";
+    private static final String FILE_MANAGER = "aoc/kingdoms/lukasz/jakowski/FileManager";
+    private static final String CALENDAR = "aoc/kingdoms/lukasz/jakowski/Game_Calendar";
+    private static final String GAME_THREAD = "aoc/kingdoms/lukasz/jakowski/GameThreads/GameThread";
+    private static final String SAVE_GAME = "aoc/kingdoms/lukasz/jakowski/SaveLoad/SaveGameManager";
+    private static final String LOAD_SAVED = "aoc/kingdoms/lukasz/menus/LoadSave/Menu_LoadSavedGame";
+    private static final String MENU = "aoc/kingdoms/lukasz/menu/Menu";
+    private static final String MAP_SCENARIOS = "aoc/kingdoms/lukasz/map/map/MapScenarios";
+    private static final String NEW_GAME = "aoc/kingdoms/lukasz/menus/NewGame/NewGame";
+    private static final String LOAD_FILE_DESC = "(Ljava/lang/String;)Lcom/badlogic/gdx/files/FileHandle;";
+
     private static volatile MobilePlatform platform;
     private static volatile Object activity;
     private static volatile boolean permissionRequested;
 
     private MobileHooks() {
+    }
+
+    /** Dispatches translated Android Mixin hooks at a fixed DEX wrapper call site. */
+    private static void dispatchMixin(String owner, String name, String desc, String phase,
+                                      Object target, Object... args) {
+        try {
+            AndroidMixinRuntime.dispatch(owner, name, desc, phase, target, args);
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Test hook: install a fake or custom platform. */
@@ -84,6 +106,7 @@ public final class MobileHooks {
                 return;
             }
             SheepMobileRuntime.getOrBoot(p, activity, com.badlogic.gdx.Gdx.files);
+            dispatchMixin(AA_GAME, "create", "()V", AndroidMixinTargets.PHASE_HEAD, null);
         } catch (Throwable t) {
             try {
                 MobilePlatform p = platform();
@@ -103,6 +126,7 @@ public final class MobileHooks {
             }
         } catch (Throwable ignored) {
         }
+        dispatchMixin(AA_GAME, "create", "()V", AndroidMixinTargets.PHASE_RETURN, null);
     }
 
     public static void onFrame() {
@@ -113,9 +137,11 @@ public final class MobileHooks {
             }
         } catch (Throwable ignored) {
         }
+        dispatchMixin(AA_GAME, "render", "()V", AndroidMixinTargets.PHASE_RETURN, null);
     }
 
     public static void onDispose() {
+        dispatchMixin(AA_GAME, "dispose", "()V", AndroidMixinTargets.PHASE_HEAD, null);
         try {
             SheepMobileRuntime rt = SheepMobileRuntime.get();
             if (rt != null) {
@@ -130,6 +156,7 @@ public final class MobileHooks {
     // ------------------------------------------------------------------
 
     public static void onTurnBefore(int days) {
+        dispatchMixin(CALENDAR, "nextDays", "(I)V", AndroidMixinTargets.PHASE_HEAD, null, Integer.valueOf(days));
         try {
             GameHooks.fire(GameHooks.TURN_BEFORE, days);
         } catch (Throwable ignored) {
@@ -141,6 +168,7 @@ public final class MobileHooks {
             GameHooks.fire(GameHooks.TURN_AFTER, days);
         } catch (Throwable ignored) {
         }
+        dispatchMixin(CALENDAR, "nextDays", "(I)V", AndroidMixinTargets.PHASE_RETURN, null, Integer.valueOf(days));
     }
 
     public static void onDateChanged() {
@@ -158,6 +186,7 @@ public final class MobileHooks {
             SheepApiRuntime.onDateChanged(turn, day, month, year);
         } catch (Throwable ignored) {
         }
+        dispatchMixin(CALENDAR, "updateDateNextTurn", "()V", AndroidMixinTargets.PHASE_RETURN, null);
     }
 
     public static void onMonthChanged() {
@@ -169,6 +198,7 @@ public final class MobileHooks {
             SheepApiRuntime.onMonthChanged(SheepApiRuntime.currentTurn());
         } catch (Throwable ignored) {
         }
+        dispatchMixin(GAME_THREAD, "updateNewMonth", "()V", AndroidMixinTargets.PHASE_RETURN, null);
     }
 
     public static void onYearChanged() {
@@ -180,9 +210,11 @@ public final class MobileHooks {
             SheepApiRuntime.onYearChanged(SheepApiRuntime.currentTurn());
         } catch (Throwable ignored) {
         }
+        dispatchMixin(GAME_THREAD, "updateNewYear", "()V", AndroidMixinTargets.PHASE_RETURN, null);
     }
 
     public static void onSaveBefore() {
+        dispatchMixin(SAVE_GAME, "Save_1", "()V", AndroidMixinTargets.PHASE_HEAD, null);
         try {
             GameHooks.fire(GameHooks.SAVE_BEFORE);
         } catch (Throwable ignored) {
@@ -194,12 +226,14 @@ public final class MobileHooks {
             GameHooks.fire(GameHooks.SAVE_AFTER);
         } catch (Throwable ignored) {
         }
+        dispatchMixin(SAVE_GAME, "Save_1", "()V", AndroidMixinTargets.PHASE_RETURN, null);
     }
 
     private static volatile boolean saveLoadInit = false;
 
     /** Injected at entry of Menu_LoadSavedGame.loadAction()V. */
     public static void onLoadBefore(Object menu) {
+        dispatchMixin(LOAD_SAVED, "loadAction", "()V", AndroidMixinTargets.PHASE_HEAD, menu);
         try {
             int step = readIntField(menu, "iStepID", -1);
             if (step == 0) {
@@ -230,6 +264,7 @@ public final class MobileHooks {
             }
         } catch (Throwable ignored) {
         }
+        dispatchMixin(NEW_GAME, "initNewGame", "()V", AndroidMixinTargets.PHASE_RETURN, null);
     }
 
     /** Injected at MapScenarios.loadScenario_64() RETURN. */
@@ -238,6 +273,7 @@ public final class MobileHooks {
             GameHooks.fire(GameHooks.SCENARIO_LOADED, currentScenarioTag());
         } catch (Throwable ignored) {
         }
+        dispatchMixin(MAP_SCENARIOS, "loadScenario_64", "()V", AndroidMixinTargets.PHASE_RETURN, null);
     }
 
     private static String currentScenarioTag() {
@@ -322,6 +358,7 @@ public final class MobileHooks {
     }
 
     public static void onMenuElementAction(Object menu, int index) {
+        dispatchMixin(MENU, "actionElement", "(I)V", AndroidMixinTargets.PHASE_HEAD, menu, Integer.valueOf(index));
         try {
             Object element = null;
             String text = "";
@@ -413,6 +450,7 @@ public final class MobileHooks {
 
     /** Overlay file resolution hook for FileManager.loadFile(String). */
     public static FileHandle resolveFile(String path) {
+        dispatchMixin(FILE_MANAGER, "loadFile", LOAD_FILE_DESC, AndroidMixinTargets.PHASE_HEAD, null, path);
         try {
             SheepMobileRuntime rt = SheepMobileRuntime.get();
             return rt == null ? null : rt.resolveFile(path);

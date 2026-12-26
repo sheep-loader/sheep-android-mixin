@@ -10,7 +10,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -23,7 +22,12 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
-/** Converts a JVM code-mod JAR (mod.json + .class) into an Android DEX mod JAR (mod.json + classes.dex). */
+/**
+ * Converts a JVM code-mod JAR (mod.json + .class) into an Android DEX mod JAR
+ * (mod.json + classes.dex). When mod.json declares raw Mixin configs, the JAR
+ * is first translated by {@link MixinTranslator} into plain handler classes
+ * plus sheep-hooks.json and marked with androidMixins.
+ */
 public final class PackModTool {
     private PackModTool() {
     }
@@ -36,8 +40,8 @@ public final class PackModTool {
         try {
             tmp = Files.createTempDirectory("sheep-pack-mod-");
             byte[] modJson = null;
-            int classCount = 0;
             boolean existingDex = false;
+            Map<String, byte[]> classes = new LinkedHashMap<String, byte[]>();
             Map<String, byte[]> resources = new LinkedHashMap<String, byte[]>();
             try (ZipFile zip = new ZipFile(inputJar)) {
                 Enumeration<? extends ZipEntry> en = zip.entries();
@@ -55,7 +59,7 @@ public final class PackModTool {
                         existingDex = true;
                     }
                     if (name.endsWith(".class")) {
-                        classCount++;
+                        classes.put(name, readAll(zip.getInputStream(e)));
                         continue;
                     }
                     if (name.startsWith("META-INF/") && (name.endsWith(".SF") || name.endsWith(".RSA")
@@ -71,8 +75,28 @@ public final class PackModTool {
             if (existingDex) {
                 throw new PatchException("jar already contains classes*.dex; it is already a DEX mod");
             }
-            if (classCount == 0) {
+            if (classes.isEmpty()) {
                 throw new PatchException("jar has no .class files (data-only jars do not need pack-mod)");
+            }
+
+            int classesBefore = classes.size();
+            MixinTranslator.Result translated = MixinTranslator.translate(modJson, classes, resources);
+            int hookCount = 0;
+            int mixinClassCount = 0;
+            if (translated != null) {
+                modJson = translated.modJson;
+                classes = translated.classes;
+                resources = translated.resources;
+                hookCount = translated.hookCount;
+                mixinClassCount = translated.mixinClassCount;
+            }
+
+            // D8 only needs the (possibly rewritten) class files; keep resources out of the input jar.
+            Path d8Input = tmp.resolve("d8-input.jar");
+            try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(d8Input.toFile()))) {
+                for (Map.Entry<String, byte[]> c : classes.entrySet()) {
+                    put(zos, c.getKey(), c.getValue());
+                }
             }
             File dexDir = tmp.resolve("dex").toFile();
             if (!dexDir.mkdirs()) {
@@ -80,7 +104,7 @@ public final class PackModTool {
             }
             try {
                 D8Command.Builder b = D8Command.builder();
-                b.addProgramFiles(inputJar.toPath());
+                b.addProgramFiles(d8Input);
                 b.setOutput(tmp.resolve("dex"), OutputMode.DexIndexed);
                 b.setMinApiLevel(26);
                 b.setMode(CompilationMode.RELEASE);
@@ -89,10 +113,13 @@ public final class PackModTool {
                 throw new PatchException("D8 failed to convert " + inputJar.getName() + ": " + t.getMessage(), t);
             }
             List<File> dexFiles = new ArrayList<File>();
-            for (String n : new String[]{"classes.dex", "classes2.dex", "classes3.dex", "classes4.dex", "classes5.dex"}) {
+            for (int i = 1; i <= 20; i++) {
+                String n = i == 1 ? "classes.dex" : "classes" + i + ".dex";
                 File f = new File(dexDir, n);
                 if (f.isFile()) {
                     dexFiles.add(f);
+                } else if (i > 1) {
+                    break;
                 }
             }
             if (dexFiles.isEmpty()) {
@@ -113,8 +140,16 @@ public final class PackModTool {
                     put(zos, r.getKey(), r.getValue());
                 }
             }
-            return "Converted " + inputJar.getName() + " -> " + out.getPath()
-                    + " (" + dexFiles.size() + " dex, " + classCount + " classes, " + out.length() + " bytes)";
+            StringBuilder msg = new StringBuilder();
+            msg.append("Converted ").append(inputJar.getName()).append(" -> ").append(out.getPath())
+                    .append(" (").append(dexFiles.size()).append(" dex, ").append(classesBefore).append(" classes, ")
+                    .append(out.length()).append(" bytes");
+            if (translated != null) {
+                msg.append(", translated ").append(mixinClassCount).append(" Mixin class(es) -> ")
+                        .append(hookCount).append(" Android hook(s)");
+            }
+            msg.append(')');
+            return msg.toString();
         } catch (PatchException e) {
             throw e;
         } catch (Throwable t) {

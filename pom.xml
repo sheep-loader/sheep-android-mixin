@@ -32,6 +32,7 @@
     <module>examples/example-data-mod</module>
     <module>examples/example-mixin-mod</module>
     <module>examples/example-mobile-code-mod</module>
+    <module>examples/example-mobile-mixin</module>
   </modules>
 
   <properties>

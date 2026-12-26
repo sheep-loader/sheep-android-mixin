@@ -170,11 +170,11 @@ FrameEvent: frames=1
 
 本仓库 `sheep-loader-android` 在 PC 共享基线（`sheep-core` / `sheep-loader` / `sheep-api` / `sheep-installer` / `adapters`）之上维护安卓端修改工具与手机运行时。0.9.0 起共享源码与 PC 0.9.0 同步：
 
-- **工具只改本地 APK**：`sheep-cli.jar mobile info <apk>` 检查兼容性；`mobile patch <apk> -o out.apk` 注入 33 个 Hook 包装、运行时 DEX、公共目录权限并重签名；`mobile pack-mod <mod.jar>` 把普通 JVM 代码 mod 转成安卓 DEX mod。
+- **工具只改本地 APK**：`sheep-cli.jar mobile info <apk>` 检查兼容性；`mobile patch <apk> -o out.apk` 注入 33 个 Hook 包装、运行时 DEX、公共目录权限并重签名；`mobile pack-mod <mod.jar>` 把普通 JVM 代码 mod 转成安卓 DEX mod，并自动把原始 Mixin jar（`mod.json` 带 `mixins`）翻译为固定 Hook 的 DEX mod（`sheep-hooks.json` + `androidMixins`，MVP 仅支持方法级 `@Inject HEAD/RETURN/TAIL` 子集）。
 - **公共 mod 目录**：`/storage/emulated/0/sheep-mod`（首次启动引导授予“所有文件访问”权限）；数据 mod 文件夹、严格 `.jar` 的 DEX 代码 mod、`.sheep/logs/latest.log` 都在这。
 - **签名**：默认使用工具自有密钥 `~/.sheep/mobile/keystore.p12`（首次自动生成，可用 `--ks` 覆盖）；安装前须卸载旧版，存档可能丢失。
 - **共享 0.9.0 能力**：手机运行时内置 `sheep-api` 0.9.0，支持声明式 JSON 规则（`rules`）、`SelfTest`、`SheepApi.reloadData` overlay 热重载、`LoaderContext.readResource` 每 mod 资源读取，并自动满足 `"dependencies": {"sheep.api": "^0.9.0"}`；事件/访问器/UI 通过 DEX Hook 与内置 API 桥接。
-- **手机端不支持**：Mixin/ASM 字节码 mod、ASM 原生按钮注入、Nashorn JavaScript 脚本；仍启用 PairIP 校验的官方 APK 会被拒绝（工具不绕过 Google 许可）。
+- **手机端不支持**：原始 Mixin/ASM 字节码直接加载（`pack-mod` 仅翻译 `@Inject HEAD/RETURN/TAIL` 到现有固定 Hook 的 `event` 后端；`@Overwrite`/`@Shadow`/`@Redirect`/mid-method 注入/取消/改返回值/任意方法 ART Hook 仍不支持）、ASM 原生按钮注入、Nashorn JavaScript 脚本；仍启用 PairIP 校验的官方 APK 会被拒绝（工具不绕过 Google 许可）。
 - **GUI**：`sheep-manager` 新增“手机端”页签，可检测/生成修改版 APK/转换 mod jar（子进程 `-Xmx1g`）；`sheep-mobile-patcher.jar` 也可独立打开 GUI（`java -jar sheep-mobile-patcher.jar gui` 或桌面双击无参数），支持选择输入/输出 APK、keystore、兼容性检查、改包签名、`pack-mod` 与打开密钥目录。
 
 ```bash
@@ -183,9 +183,11 @@ java -jar sheep-cli.jar mobile info  inner.apk
 java -jar sheep-cli.jar mobile patch inner.apk -o inner-sheep.apk
 # 2) 转换代码 mod（例如源码仓库中的示例；发布包不包含任何示例）
 java -jar sheep-cli.jar mobile pack-mod example-mobile-code-mod.jar -o example-mobile-code-mod-android.jar
+# 3) 翻译原始 Mixin jar（自动识别 mod.json 的 mixins，输出 DEX + sheep-hooks.json）
+java -jar sheep-cli.jar mobile pack-mod example-mobile-mixin.jar -o example-mobile-mixin-android.jar
 ```
 
-完整说明见 [docs/MOBILE.md](docs/MOBILE.md)。
+完整的 Mixin 翻译支持范围与限制见 [docs/MOBILE.md](docs/MOBILE.md) 1.6 节。
 
 ---
 
@@ -194,7 +196,7 @@ java -jar sheep-cli.jar mobile pack-mod example-mobile-code-mod.jar -o example-m
 - **0.6.1（Steam 正版支持）**：新增 `GameTarget` 自动识别 Steam `game.jar`（优先）或旧版 `aoh3.exe`；内置 `aoh3-win32-20261219` 适配器；安装器状态记录 `launchFile`；启动脚本/安装脚本自动适配 `game.jar`。
 - **0.9.0（1.0 就绪：自测/恢复、手机端 GUI、热重载与 mod 分发）**：
   - **自测与崩溃恢复**：内置 `SelfTest`（游戏内 Mod Manager 的 Self-Test 按钮或 `SheepApi.runSelfTest()`）写 `.sheep/reports/selftest-report.json`；加载器记录连续启动失败次数（`recovery.json`），连续 2 次失败后写 `recovery-needed`，`sheep-play`/`sheep-play-debug` 下次自动以安全模式启动并在成功后清除；安装升级前备份旧 `.sheep` 到 `.sheep/backup`，新增 `rollback` 命令恢复上一版；`doctor`/`report` 包含恢复与自测信息。
-  - **手机端产品化**：`sheep-mobile-patcher` 新增独立 Swing GUI（无参数或 `gui` 启动）：选 APK/输出/keystore、检测兼容性、改包并签名、`pack-mod` 转换、打开密钥目录；手机端仓库版本线与共享源码基线同步到 0.9.0（手机运行时支持声明式规则、SelfTest、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖，不支持 Mixin/ASM 与 Nashorn 脚本）。
+  - **手机端产品化**：`sheep-mobile-patcher` 新增独立 Swing GUI（无参数或 `gui` 启动）：选 APK/输出/keystore、检测兼容性、改包并签名、`pack-mod` 转换、打开密钥目录；手机端仓库版本线与共享源码基线同步到 0.9.0（手机运行时支持声明式规则、SelfTest、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖，不支持 Nashorn 脚本；原始 Mixin 由 `pack-mod` 自动翻译为固定 Hook 的 `event` 后端子集，mid-method/`@Overwrite`/`@Shadow` 等仍不支持）。
   - **便携启动与开发闭环**：新增 `portable [--dry-run]`（缓存目录 `~/.sheep/portable/<sha12>/` 临时启动，不写入游戏目录，支持 Windows JRE / Linux Wine）；游戏内 Mod Manager 增加 Up/Dn 加载顺序调整、日志筛选、Self-Test、Reload Data/Scripts；`SHEEP_DEV=1`/`-Dsheep.dev=true` 绑定 F11/F12 热重载；新增 `SheepApi.reloadData/reloadScripts/reloadRules`；加载器支持 overlay 热替换；新增 `new-mod <dir> --type data|script|code|mixin` 脚手架。
   - **Mod 分发与签名**：`install-mod <path|url> [--sha256]`、`registry-install <id> [--index]`、`import-workshop`（Steam Workshop 2772750 中 sheep `mod.json` 项导入，官方 `mod.txt` 项报告由游戏原生管理）、`keygen` / `sign-mod` / `verify-mod`（RSA-2048 SHA256withRSA sidecar `.sheep.sig`，含文件清单哈希与密钥指纹）。
   - **声明式规则与脚本沙箱**：`mod.json` 的 `"rules": [...]` 由 `RuleEngine` 加载（事件、字段条件/操作符、概率、`cancel`、内置动作），详见 `docs/RULES.md` 与源码示例 `examples/example-rules-mod/`；脚本支持 `"scriptSandbox": true`（Nashorn ClassFilter 白名单）；无脚本时不创建 JS 引擎。
@@ -229,7 +231,7 @@ java -jar sheep-cli.jar mobile pack-mod example-mobile-code-mod.jar -o example-m
   - 每 mod 资源读取 `LoaderContext.readResource` / `ResourceManager.readModBytes/readModUtf8/modResourceExists`；`Localization.currentLocale()` 读取游戏当前语言；`Scheduler` 新增 `submit`/`callOnMainThread`/按秒任务；修复 `ModConfig` 静默失败、`FontManager` 流泄漏、`TextFormat` 本地化格式；
   - libGDX 编译基线降到 1.10.0（Steam 运行时版本），兼容旧版 1.13.0；新增 `GameContractTest` 对三个游戏构建做反射契约校验；`HookTransformerTest`/`AdapterGeneratorTest` 在 0.7.0 时覆盖 16 个目标类 / 55 条 Hook（0.8.5 起已扩展到当前 22 个目标类 / 67 条 Hook）；详细说明见 `docs/API.md` 与 `docs/API_COOKBOOK.md`。
 - **仓库范围**：本仓库 `sheep-loader-android` 同时包含 PC 桌面端共享基线与手机端模块（`sheep-mobile-runtime`、`sheep-mobile-patcher`、`examples/example-mobile-*`）。PC 发布包与手机发布包都会通过发布守卫，且都**不包含**任何示例/测试 mod。
-- **共享核心**：`sheep-core` 模块承载 `OverlayEngine`、JSON 补丁、`ModResolver`、`GameHooks`、日志等纯 Java 核心；`sheep-loader`（Agent）与 `sheep-installer` 的 shaded jar 内嵌这些类，`sheep-api` 通过 `sheep-loader` 依赖使用它们；手机运行时 `sheep-mobile-runtime` 编译为 DEX 嵌入 `sheep-mobile-patcher.jar`，共享同一套 `sheep-core`/`sheep-api` 基线。与 PC 基线唯一有意的源码差异是 `ModResolver` 的 Android 重载 `resolveAndroid`：校验 DEX/Mixin 限制，并允许 `"dependencies": {"sheep.api": ...}` 由内置 API 满足。
+- **共享核心**：`sheep-core` 模块承载 `OverlayEngine`、JSON 补丁、`ModResolver`、`GameHooks`、日志等纯 Java 核心；`sheep-loader`（Agent）与 `sheep-installer` 的 shaded jar 内嵌这些类，`sheep-api` 通过 `sheep-loader` 依赖使用它们；手机运行时 `sheep-mobile-runtime` 编译为 DEX 嵌入 `sheep-mobile-patcher.jar`，共享同一套 `sheep-core`/`sheep-api` 基线。与 PC 基线有意的源码差异是 `ModResolver` 的 Android 重载 `resolveAndroid` 及 Android Mixin 翻译契约（`AndroidMixinTargets`/`AndroidMixinSpec`/`MethodDescriptor`）：校验 DEX/翻译产物、拒绝原始 `mixins` 并提示 `pack-mod`，并允许 `"dependencies": {"sheep.api": ...}` 由内置 API 满足。
 
 ### 获取 `runtime-libs/`（不随源码仓库提交）
 
@@ -327,7 +329,7 @@ done
 - 0.5.1 新增功能（GUI 管理器、多语言界面、更新检查、日志捕获、CLI 参数、扩展核心 Hook、安全模式与启动恢复、诊断 CLI、sheep-api 新事件/访问器/动作/字体等）只做了主机侧单元测试、离线字节码校验、CLI 和本地 HTTP 更新源验证，**未启动游戏实机验证**（按约定不再自动启动游戏）。
 - 0.5.1 发布包 SHA-256 见 `dist/sheep-loader-0.5.1-windows-linux.zip.sha256`。
 - 0.8.5 新能力主机侧验证：Maven 53 个测试全部通过（新增 `ScriptRuntimeTest`：脚本清单读取、目录/JAR 脚本资源、Nashorn 注册事件并取消宣战；`NativeMenuButtonRegistryTest`：ASM 生成原生按钮子类并执行回调）；`HookTransformerTest`/`AdapterGeneratorTest` 覆盖三个构建的 22 个目标类 / 67 条 Hook；`GameContractTest` 扩充 AI/战斗/和平条约/事件触发与结果/原生按钮构造契约；`preflight` 实测能报告无效 JSON 补丁诊断与多 mod 加载顺序冲突；`examples/example-script-mod` 通过 `check-mod`；脚本运行时与原生按钮注入尚未实机验证。
-- 0.9.0 共享基线与手机端主机侧验证：Maven 65 项测试（PC 共享 56 + 手机运行时 3 + 手机修改工具 6，其中真实 APK 集成测试默认跳过 1 项）全部通过；PC 侧新增 `RuleEngineTest`、`SelfTestTest`、脚本沙箱/Nashorn 测试、ModManagerData 排序测试等；手机端 `MobileRuntimeTest` 覆盖权限降级、overlay/JSON 补丁、内置 `sheep.api` 依赖、声明式规则、每 mod 资源读取、overlay 热重载与 `SelfTest`；CLI 实测 `new-mod` 四类型、`check-mod` 脚本/规则示例（0 overlay candidate）、`install-mod`/`registry-install`（含 sha256 校验拒绝）、`keygen`/`sign-mod`/`verify-mod`（篡改后验签失败）、`portable --dry-run`、安装备份/`rollback` 往返与 `doctor` 均符合预期；`preflight` 对非法 JSON 覆盖结果报错；`report` 包含 `workshop.txt`/恢复/备份/自测条目；`scripts/build-mobile-runtime.sh` 生成 `runtime.dex`（357,000 B）并打包进 `sheep-mobile-patcher.jar`；`scripts/package.sh` 发布守卫通过（无 `examples/`、无游戏文件/类/资源，包含 `sheep-mobile-patcher.jar` 与 `docs/MOBILE.md`）；`mobile pack-mod` 经 `sheep-installer.jar` 转发实测成功；独立 GUI 编译通过，未在桌面/真机上点击验证。
+- 0.9.0 共享基线与手机端主机侧验证：Maven 74 项测试（共享模块 58 + 手机运行时 5 + 手机修改工具 11，其中真实 APK 集成测试默认跳过 1 项）全部通过；PC 侧新增 `RuleEngineTest`、`SelfTestTest`、脚本沙箱/Nashorn 测试、ModManagerData 排序测试等；手机端 `MobileRuntimeTest` 覆盖权限降级、overlay/JSON 补丁、内置 `sheep.api` 依赖、声明式规则、每 mod 资源读取、overlay 热重载、`SelfTest`，以及 Android Mixin 翻译产物的解析放行、原始 Mixin 拒绝提示、固定 Hook 分发/优先级/参数捕获/异常隔离；`PackModToolMixinTest` 覆盖 `pack-mod` 自动翻译 `@Mixin/@Inject` 到 DEX + `sheep-hooks.json`、`@At` mid-method/`@Redirect`/未映射目标拒绝与普通代码 mod 回归；CLI 实测 `new-mod` 四类型、`check-mod` 脚本/规则示例（0 overlay candidate）、`install-mod`/`registry-install`（含 sha256 校验拒绝）、`keygen`/`sign-mod`/`verify-mod`（篡改后验签失败）、`portable --dry-run`、安装备份/`rollback` 往返与 `doctor` 均符合预期；`preflight` 对非法 JSON 覆盖结果报错；`report` 包含 `workshop.txt`/恢复/备份/自测条目；`scripts/build-mobile-runtime.sh` 生成 `runtime.dex`（381,192 B，含 `sheep.mobile.mixin`）并打包进 `sheep-mobile-patcher.jar`；`pack-mod` 实测翻译 `examples/example-mobile-mixin` 成功（1 Mixin class → 1 Android hook）；`scripts/package.sh` 发布守卫通过（无 `examples/`、无游戏文件/类/资源，包含 `sheep-mobile-patcher.jar` 与 `docs/MOBILE.md`）；`mobile pack-mod` 经 `sheep-installer.jar` 转发实测成功；独立 GUI 编译通过，未在桌面/真机上点击验证；Android Mixin 翻译 MVP 尚未重新打 APK/发布包，也未做真机验收。
 - 0.9.0 发布目录：`dist/sheep-loader-0.9.0/`（含 `sheep-installer.jar`、`sheep-mobile-patcher.jar`、PC payload 与完整 docs，不含任何示例 mod）。Steam 正版目录 `Age_of_History_3_steam/` 已完成安装（`launchFile=game.jar`、`adapter=aoh3-win32-20261219`），`doctor` 返回 `Result: OK`；未自动启动游戏，Steam 版实机启动与新增 Hook/UI/脚本/规则/手机端功能实机交互待用户手动验证。
 - 安装/启动/doctor 流程未修改原版 `aoh3.exe`、`jre/`、`game/`、`gfx/`、`ui/`、`audio/`、`map/`、`settings/`；发布包通过 `verify-release.py`（无游戏文件/类/资产）。
 
@@ -370,6 +372,7 @@ bash scripts/package.sh          # 编译 → 生成运行时 DEX → 组装 dis
 | `examples/example-mixin-mod` | 纯 Mixin 示例（仅源码仓库，不随发布包分发） |
 | `examples/example-data-mod` | 数据补丁示例（仅源码仓库，不随发布包分发） |
 | `examples/example-mobile-code-mod` | 安卓 DEX 代码 mod 示例（用 `pack-mod` 转换；仅源码仓库） |
+| `examples/example-mobile-mixin` | 可用 `pack-mod` 自动翻译的 Android Mixin 子集示例（仅源码仓库） |
 | `examples/example-mobile-data-mod` | 安卓数据 mod 示例（仅源码仓库） |
 | `runtime-libs/` | 打包进 `payload/lib/` 的 Mixin/ASM 运行库 |
 | `adapters/` | 版本适配器 JSON |
