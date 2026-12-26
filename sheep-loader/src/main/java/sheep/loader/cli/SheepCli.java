@@ -9,6 +9,7 @@ import sheep.loader.mod.ModConfig;
 import sheep.loader.mod.ModManifest;
 import sheep.loader.mod.ModResolution;
 import sheep.loader.mod.ModResolver;
+import sheep.loader.util.GameTarget;
 import sheep.loader.util.Hashes;
 
 import java.io.IOException;
@@ -51,14 +52,14 @@ public final class SheepCli {
     }
 
     private static OverlayContext buildOverlayContext(Path gameDir) throws IOException {
-        Path exe = gameDir.resolve("aoh3.exe");
-        if (!Files.isRegularFile(exe)) {
-            throw new IOException("aoh3.exe not found in " + gameDir);
+        Path exe = GameTarget.resolve(gameDir);
+        if (exe == null) {
+            throw new IOException("aoh3.exe / game.jar not found in " + gameDir);
         }
         String sha = Hashes.sha256Hex(exe);
         Adapter adapter = AdapterGenerator.resolveAdapter(gameDir, exe, SheepCli.class.getClassLoader());
         if (adapter == null) {
-            throw new IOException("no adapter for aoh3.exe sha256 " + sha + " and auto-adaptation failed");
+            throw new IOException("no adapter for " + GameTarget.name(exe) + " sha256 " + sha + " and auto-adaptation failed");
         }
         Path sheepHome = gameDir.resolve("sheep-mod");
         SheepLog log = SheepLog.silent();
@@ -111,11 +112,12 @@ public final class SheepCli {
 
             Adapter adapter = null;
             Path gameDirNorm = gameDir == null ? null : gameDir.toAbsolutePath().normalize();
-            if (gameDirNorm != null && Files.isRegularFile(gameDirNorm.resolve("aoh3.exe"))) {
-                String sha = Hashes.sha256Hex(gameDirNorm.resolve("aoh3.exe"));
-                adapter = AdapterGenerator.resolveAdapter(gameDirNorm, gameDirNorm.resolve("aoh3.exe"), SheepCli.class.getClassLoader());
+            Path target = gameDirNorm == null ? null : GameTarget.resolve(gameDirNorm);
+            if (target != null) {
+                String sha = Hashes.sha256Hex(target);
+                adapter = AdapterGenerator.resolveAdapter(gameDirNorm, target, SheepCli.class.getClassLoader());
                 if (adapter == null) {
-                    problems.add("no adapter for aoh3.exe sha256 " + sha + " and auto-adaptation failed (game compatibility not checked)");
+                    problems.add("no adapter for " + GameTarget.name(target) + " sha256 " + sha + " and auto-adaptation failed (game compatibility not checked)");
                 }
             }
 
@@ -197,7 +199,8 @@ public final class SheepCli {
                     Path rel = modDir.relativize(dir);
                     if (rel.getNameCount() == 1) {
                         String top = rel.getFileName().toString();
-                        if (top.startsWith(".") || "lib".equals(top) || "patches".equals(top) || "lang".equals(top)) {
+                        if (top.startsWith(".") || "lib".equals(top) || "patches".equals(top)
+                                || "lang".equals(top) || "scripts".equals(top) || "rules".equals(top)) {
                             return java.nio.file.FileVisitResult.SKIP_SUBTREE;
                         }
                     }
@@ -229,8 +232,8 @@ public final class SheepCli {
                 }
                 String n = e.getName();
                 if ("mod.json".equals(n) || n.startsWith("META-INF/") || n.startsWith("lib/")
-                        || n.startsWith("patches/") || n.startsWith("lang/") || n.endsWith(".class")
-                        || n.endsWith(".mixins.json")) {
+                        || n.startsWith("patches/") || n.startsWith("lang/") || n.startsWith("scripts/") || n.startsWith("rules/")
+                        || n.endsWith(".class") || n.endsWith(".mixins.json")) {
                     continue;
                 }
                 count++;
@@ -353,6 +356,79 @@ public final class SheepCli {
         }
     }
 
+    /**
+     * Dry-run overlay check: resolves every overlay/patch/language target,
+     * reports mod resolution errors, unresolved targets and targets with
+     * contributions from multiple mods (load-order conflicts).
+     */
+    public static int preflight(Path gameDir, PrintStream out) {
+        try {
+            Path root = gameDir.toAbsolutePath().normalize();
+            OverlayContext ctx = buildOverlayContext(root);
+            int problems = 0;
+            java.util.List<String> conflicts = new ArrayList<String>();
+            out.println("Sheep preflight for " + root);
+            out.println("Adapter: " + ctx.adapter.adapterId);
+            out.println("Mods enabled: " + ctx.resolution.ordered.size());
+            if (!ctx.resolution.errors.isEmpty()) {
+                out.println("Mod resolution problems (" + ctx.resolution.errors.size() + "):");
+                for (Map.Entry<String, String> e : ctx.resolution.errors.entrySet()) {
+                    out.println("  [problem] " + e.getKey() + ": " + e.getValue());
+                    problems++;
+                }
+            }
+            if (!ctx.overlay.diagnostics().isEmpty()) {
+                out.println("Overlay diagnostics (" + ctx.overlay.diagnostics().size() + "):");
+                for (String d : ctx.overlay.diagnostics()) {
+                    out.println("  [problem] " + d);
+                    problems++;
+                }
+            }
+            Set<String> paths = ctx.overlay.overlayPaths();
+            for (String path : paths) {
+                OverlayEngine.ResolvedFile resolved = ctx.overlay.resolve(path);
+                if (resolved == null) {
+                    out.println("  [problem] unresolved overlay target: " + path);
+                    problems++;
+                } else if (path.toLowerCase(java.util.Locale.ROOT).endsWith(".json")) {
+                    try {
+                        byte[] bytes = Files.readAllBytes(resolved.path);
+                        if (bytes.length > 0) {
+                            Json.parse(new String(bytes, StandardCharsets.UTF_8));
+                        }
+                    } catch (Throwable t) {
+                        out.println("  [problem] invalid JSON overlay result for " + path + ": " + t.getMessage());
+                        problems++;
+                    }
+                }
+                List<String> contributors = ctx.overlay.describeContributors(path);
+                if (contributors.size() > 1) {
+                    conflicts.add(path);
+                }
+            }
+            out.println("Overlay targets: " + paths.size() + " (patch=" + ctx.overlay.patchTargets().size()
+                    + ", language=" + ctx.overlay.languageTargets().size() + ")");
+            if (!conflicts.isEmpty()) {
+                out.println("Load-order conflicts (" + conflicts.size() + " target(s) with multiple mod contributions; later mod wins):");
+                for (String path : conflicts) {
+                    out.println("  [conflict] " + path);
+                    for (String c : ctx.overlay.describeContributors(path)) {
+                        out.println("    - " + c);
+                    }
+                }
+            }
+            if (problems == 0) {
+                out.println("Result: OK" + (conflicts.isEmpty() ? "" : " (" + conflicts.size() + " load-order conflict(s) to review)"));
+                return 0;
+            }
+            out.println("Result: " + problems + " problem(s) found");
+            return 1;
+        } catch (Exception e) {
+            out.println("preflight failed: " + e.getMessage());
+            return 1;
+        }
+    }
+
     public static int explainPath(Path gameDir, String rawPath, PrintStream out) {
         try {
             Path root = gameDir.toAbsolutePath().normalize();
@@ -428,9 +504,16 @@ public final class SheepCli {
             for (Map.Entry<String, String> e : ctx.resolution.errors.entrySet()) {
                 notes.add("mod problem: " + e.getKey() + ": " + e.getValue());
             }
+            int conflicts = 0;
+            for (String path : ctx.overlay.overlayPaths()) {
+                if (ctx.overlay.describeContributors(path).size() > 1) {
+                    conflicts++;
+                }
+            }
             notes.add("overlay: " + ctx.overlay.overlayPaths().size() + " target(s), "
                     + ctx.overlay.patchTargets().size() + " patch target(s), "
-                    + ctx.overlay.languageTargets().size() + " language target(s)");
+                    + ctx.overlay.languageTargets().size() + " language target(s)"
+                    + (conflicts > 0 ? ", " + conflicts + " load-order conflict(s); run preflight" : ""));
             if (ctx.resolution.errors.containsKey("sheep.api")) {
                 notes.add("sheep-api is disabled: " + ctx.resolution.errors.get("sheep.api"));
             }
@@ -476,7 +559,7 @@ public final class SheepCli {
                 code = dumpOverlay(gameDir, json, System.out);
             } else if ("gen-adapter".equals(cmd)) {
                 if (args.length < 2) {
-                    System.out.println("usage: gen-adapter <aoh3.exe> [--output <adapter.json>]");
+                    System.out.println("usage: gen-adapter <aoh3.exe|game.jar> [--output <adapter.json>]");
                 } else {
                     Path output = null;
                     for (int i = 2; i < args.length; i++) {

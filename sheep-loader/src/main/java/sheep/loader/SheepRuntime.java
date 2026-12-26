@@ -15,6 +15,7 @@ import sheep.loader.mod.ModConfig;
 import sheep.loader.mod.ModManifest;
 import sheep.loader.mod.ModResolution;
 import sheep.loader.mod.ModResolver;
+import sheep.loader.util.GameTarget;
 import sheep.loader.util.Hashes;
 
 import java.io.IOException;
@@ -52,6 +53,8 @@ public final class SheepRuntime {
     private final Path cacheDir;
     private final boolean debug;
     private final boolean safeMode;
+    private final boolean devMode;
+    private volatile SheepFiles filesWrapper;
     private final SheepLog log;
     private final Thread mainThread;
     private String runStartedAt;
@@ -83,6 +86,7 @@ public final class SheepRuntime {
         this.cacheDir = this.sheepHome.resolve(".sheep").resolve("cache");
         this.debug = debug;
         this.safeMode = isSafeModeRequested();
+        this.devMode = isDevModeRequested();
         this.mainThread = Thread.currentThread();
         this.log = new SheepLog(logsDir, "premain", debug);
         final SheepLog runtimeLog = this.log;
@@ -103,6 +107,13 @@ public final class SheepRuntime {
             return true;
         }
         String env = System.getenv("SHEEP_SAFE_MODE");
+        return "1".equals(env) || "true".equalsIgnoreCase(env);
+    }
+
+    private static boolean isDevModeRequested() {
+        String prop = System.getProperty("sheep.dev", "");
+        if ("true".equalsIgnoreCase(prop) || "1".equals(prop)) return true;
+        String env = System.getenv("SHEEP_DEV");
         return "1".equals(env) || "true".equalsIgnoreCase(env);
     }
 
@@ -156,10 +167,11 @@ public final class SheepRuntime {
         log.info("Mod root: " + sheepHome);
         log.info("JRE: " + System.getProperty("java.version") + " (" + System.getProperty("java.vm.name") + ", " + System.getProperty("os.arch") + ")");
 
-        Path exe = gameRoot.resolve("aoh3.exe");
-        if (!Files.isRegularFile(exe)) {
-            throw new IllegalStateException("aoh3.exe was not found in game root " + gameRoot);
+        Path exe = GameTarget.resolve(gameRoot);
+        if (exe == null) {
+            throw new IllegalStateException("aoh3.exe / game.jar was not found in game root " + gameRoot);
         }
+        final String targetName = GameTarget.name(exe);
         String exeSha = Hashes.sha256Hex(exe);
         long exeSize = Files.size(exe);
         adapter = Adapter.forExe(SheepRuntime.class.getClassLoader(), exeSha);
@@ -172,7 +184,7 @@ public final class SheepRuntime {
                 AdapterGenerator.Result gen = AdapterGenerator.generate(exe);
                 if (!gen.supported) {
                     StringBuilder sb = new StringBuilder();
-                    sb.append("Unsupported aoh3.exe (sha256=").append(exeSha).append("). No bundled adapter and auto-adaptation failed");
+                    sb.append("Unsupported game archive " + targetName + " (sha256=").append(exeSha).append("). No bundled adapter and auto-adaptation failed");
                     if (!gen.missingRequired.isEmpty()) sb.append("; missing required: ").append(gen.missingRequired);
                     if (!gen.errors.isEmpty()) sb.append("; errors: ").append(gen.errors);
                     throw new IllegalStateException(sb.toString());
@@ -183,7 +195,7 @@ public final class SheepRuntime {
                     Files.write(autoFile, gen.json.getBytes(StandardCharsets.UTF_8));
                 } catch (IOException ignored) {
                 }
-                log.warn("No bundled adapter for aoh3.exe " + exeSha + "; auto-generated " + gen.adapterId
+                log.warn("No bundled adapter for " + targetName + " " + exeSha + "; auto-generated " + gen.adapterId
                         + " (missing optional hooks: " + gen.missingOptional.size() + ")");
             }
         }
@@ -191,11 +203,11 @@ public final class SheepRuntime {
             throw new IllegalStateException("Adapter exeSha256 mismatch");
         }
         if (adapter.exeSize >= 0 && adapter.exeSize != exeSize) {
-            throw new IllegalStateException("aoh3.exe size " + exeSize + " does not match adapter size " + adapter.exeSize);
+            throw new IllegalStateException(targetName + " size " + exeSize + " does not match adapter size " + adapter.exeSize);
         }
         verifyClassHashes(exe);
         log.info("Adapter: " + adapter.adapterId + " (" + adapter.displayName + ")");
-        log.info("aoh3.exe sha256: " + exeSha);
+        log.info(targetName + " sha256: " + exeSha);
 
         config = ModConfig.load(sheepHome, log);
         java.util.Set<String> forcedDisabled = forcedDisabledMods();
@@ -230,7 +242,7 @@ public final class SheepRuntime {
 
         logActiveMods();
         log.info("Loader boot complete; mixin configs=" + MixinManager.configs().size() + ", code mods=" + contexts.size()
-                + (safeMode ? " [safe mode]" : ""));
+                + (safeMode ? " [safe mode]" : "") + (devMode ? " [dev mode]" : ""));
         Runtime.getRuntime().addShutdownHook(new Thread(new Runnable() {
             @Override
             public void run() {
@@ -254,6 +266,13 @@ public final class SheepRuntime {
                     String stage = Json.asString(previous.get("stage"), "");
                     if ("initializing".equals(stage)) {
                         Files.copy(lastRun, dotSheep.resolve("last-failure.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        int failures = readFailureCount(dotSheep) + 1;
+                        writeFailureCount(dotSheep, failures);
+                        if (failures >= 2) {
+                            Files.write(dotSheep.resolve("recovery-needed"), ("consecutiveFailures=" + failures + "\n").getBytes(StandardCharsets.UTF_8));
+                            log.warn("Previous launch did not reach game ready (consecutive failures=" + failures
+                                    + "); recovery mode will be suggested on next launch");
+                        }
                         log.warn("Previous launch did not reach game ready (stage=" + stage + ", mods=" + previous.get("mods")
                                 + "); start with sheep-safe-mode / SHEEP_SAFE_MODE=1 to launch without mods");
                     }
@@ -296,10 +315,35 @@ public final class SheepRuntime {
             Files.createDirectories(file.getParent());
             Files.write(file, Json.stringify(obj, true).getBytes(StandardCharsets.UTF_8));
             if ("ready".equals(stage)) {
-                Files.deleteIfExists(sheepHome.resolve(".sheep").resolve("last-failure.json"));
+                Path dotSheep = sheepHome.resolve(".sheep");
+                Files.deleteIfExists(dotSheep.resolve("last-failure.json"));
+                Files.deleteIfExists(dotSheep.resolve("recovery-needed"));
+                writeFailureCount(dotSheep, 0);
             }
         } catch (Exception e) {
             log.warn("Unable to update run state: " + e.getMessage());
+        }
+    }
+
+    private static int readFailureCount(Path dotSheep) {
+        Path file = dotSheep.resolve("recovery.json");
+        if (!Files.isRegularFile(file)) return 0;
+        try {
+            Map<String, Object> obj = Json.parseObject(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+            Object v = obj.get("consecutiveFailures");
+            return v instanceof Number ? ((Number) v).intValue() : 0;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static void writeFailureCount(Path dotSheep, int failures) {
+        try {
+            Map<String, Object> obj = new LinkedHashMap<String, Object>();
+            obj.put("consecutiveFailures", Integer.valueOf(failures));
+            obj.put("updatedAt", java.time.Instant.now().toString());
+            Files.write(dotSheep.resolve("recovery.json"), Json.stringify(obj, true).getBytes(StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
         }
     }
 
@@ -380,6 +424,31 @@ public final class SheepRuntime {
         overlay = new OverlayEngine(gameRoot, cacheDir, sources, log);
     }
 
+    public boolean isDevMode() {
+        return devMode;
+    }
+
+    /**
+     * Rebuilds the data/resource/language overlay from active mods (dev hot
+     * reload). Safe to call from the main thread; existing file objects created
+     * by the game may still point to the old resolved cache until reloaded.
+     */
+    public synchronized boolean reloadOverlays() {
+        try {
+            OverlayEngine previous = overlay;
+            buildOverlay();
+            SheepFiles wrapper = filesWrapper;
+            if (wrapper != null) {
+                wrapper.setOverlay(overlay);
+            }
+            log.info("Reloaded data overlay (" + overlay.overlayPaths().size() + " target(s))");
+            return true;
+        } catch (Throwable t) {
+            log.error("Overlay reload failed", t);
+            return false;
+        }
+    }
+
     private void logActiveMods() {
         if (activeMods.isEmpty()) {
             log.info("Enabled mods: none");
@@ -420,7 +489,7 @@ public final class SheepRuntime {
             for (Map.Entry<String, String> e : adapter.classHashes.entrySet()) {
                 ZipEntry entry = zip.getEntry(e.getKey() + ".class");
                 if (entry == null) {
-                    throw new IllegalStateException("Adapter expects class " + e.getKey() + " which is absent from aoh3.exe");
+                    throw new IllegalStateException("Adapter expects class " + e.getKey() + " which is absent from " + GameTarget.name(exe));
                 }
                 byte[] bytes;
                 try (InputStream in = zip.getInputStream(entry)) {
@@ -489,8 +558,12 @@ public final class SheepRuntime {
                 return;
             }
             if (!(Gdx.files instanceof SheepFiles)) {
-                Gdx.files = new SheepFiles(Gdx.files, overlay, gameRoot);
+                SheepFiles wrapper = new SheepFiles(Gdx.files, overlay, gameRoot);
+                filesWrapper = wrapper;
+                Gdx.files = wrapper;
                 log.info("Installed overlay file system wrapper");
+            } else {
+                filesWrapper = (SheepFiles) Gdx.files;
             }
         } catch (Throwable t) {
             log.error("Failed to install overlay file system wrapper", t);
@@ -541,6 +614,10 @@ public final class SheepRuntime {
         writeRunRecord("disposed");
         closeJars();
         log.close();
+    }
+
+    public boolean onMainThread() {
+        return Thread.currentThread() == mainThread;
     }
 
     public void runOnMainThread(Runnable task) {

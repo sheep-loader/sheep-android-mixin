@@ -40,7 +40,16 @@ public final class AdapterGenerator {
             "aoc/kingdoms/lukasz/map/province/Province",
             "aoc/kingdoms/lukasz/map/civilization/Civilization",
             "aoc/kingdoms/lukasz/map/map/MapScenarios",
-            "aoc/kingdoms/lukasz/menus/NewGame/NewGame"
+            "aoc/kingdoms/lukasz/menus/NewGame/NewGame",
+            "aoc/kingdoms/lukasz/map/province/data/ProvinceData4",
+            "aoc/kingdoms/lukasz/map/LawsManager",
+            "aoc/kingdoms/lukasz/events/EventsManager",
+            "aoc/kingdoms/lukasz/jakowski/AI/AI_Manager",
+            "aoc/kingdoms/lukasz/map/battles/BattleManager",
+            "aoc/kingdoms/lukasz/map/battles/Battle",
+            "aoc/kingdoms/lukasz/map/PeaceTreaty",
+            "aoc/kingdoms/lukasz/events/Event",
+            "aoc/kingdoms/lukasz/events/EventOption"
     };
 
     private static final class HookSpec {
@@ -76,6 +85,15 @@ public final class AdapterGenerator {
     private static final String CIV = TARGET_CLASSES[10];
     private static final String MAP_SCENARIOS = TARGET_CLASSES[11];
     private static final String NEW_GAME = TARGET_CLASSES[12];
+    private static final String PROVINCE_DATA4 = TARGET_CLASSES[13];
+    private static final String LAWS_MANAGER = TARGET_CLASSES[14];
+    private static final String EVENTS_MANAGER = TARGET_CLASSES[15];
+    private static final String AI_MANAGER = TARGET_CLASSES[16];
+    private static final String BATTLE_MANAGER = TARGET_CLASSES[17];
+    private static final String BATTLE = TARGET_CLASSES[18];
+    private static final String PEACE_TREATY = TARGET_CLASSES[19];
+    private static final String EVENT = TARGET_CLASSES[20];
+    private static final String EVENT_OPTION = TARGET_CLASSES[21];
 
     private static final String VIEW_DESC = "(Laoc/kingdoms/lukasz/menu/View;)V";
 
@@ -114,7 +132,40 @@ public final class AdapterGenerator {
             new HookSpec("event.building", PROVINCE, "addBuildingConstruction", "(II)Z", "RETURN", "onBuildingQueuedResult", false),
             new HookSpec("event.building", PROVINCE, "addNewBuilding", "(Laoc/kingdoms/lukasz/map/province/ProvinceConstructedBuilding;)V", "ENTRY", "onBuildingCompleted", false),
             new HookSpec("event.recruit", CIV, "recruitArmy", "(Laoc/kingdoms/lukasz/map/army/ArmyRecruit;)Z", "RETURN", "onRecruitQueuedResult", false),
-            new HookSpec("event.army", CIV, "newMove", "(IILjava/lang/String;IZ)Z", "RETURN", "onArmyMoveOrderedResult", false)
+            new HookSpec("event.army", CIV, "newMove", "(IILjava/lang/String;IZ)Z", "RETURN", "onArmyMoveOrderedResult", false),
+            // 0.8.5 before/cancellable hooks and additional notifications
+            new HookSpec("event.war.before", DIPLOMACY, "declareWar", "(IIZLjava/util/List;Z)Z", "ENTRY", "onDeclareWarBefore", false),
+            new HookSpec("event.building.queue.before", PROVINCE, "addBuildingConstruction", "(II)Z", "ENTRY", "onBuildingQueueBefore", false),
+            new HookSpec("event.building.canceled", PROVINCE, "cancelBuildingConstruction", "(III)Z", "RETURN", "onBuildingCanceledResult", false),
+            new HookSpec("event.building.destroyed", PROVINCE, "destroyBuilding", "(II)V", "RETURN", "onBuildingDestroyed", false),
+            new HookSpec("event.recruit.before", CIV, "recruitArmy", "(Laoc/kingdoms/lukasz/map/army/ArmyRecruit;)Z", "ENTRY", "onRecruitBefore", false),
+            new HookSpec("event.army.move.before", CIV, "newMove", "(IILjava/lang/String;IZ)Z", "ENTRY", "onArmyMoveBefore", false),
+            new HookSpec("event.loan.taken", CIV, "takeLoan", "()Z", "RETURN", "onLoanTakenResult", false),
+            new HookSpec("event.loan.repaid", CIV, "repayLoan", "(I)Z", "RETURN", "onLoanRepaidResult", false),
+            new HookSpec("event.technology.researched", CIV, "setTechnologyResearched", "(IZ)V", "RETURN", "onTechnologyResearched", false),
+            new HookSpec("event.research.changed", CIV, "setActiveTechResearch", "(I)V", "RETURN", "onResearchChanged", false),
+            new HookSpec("event.province.owner.before", PROVINCE, "setCivID_RemoveOldAddNewToCiv", "(I)V", "ENTRY", "onProvinceOwnerBefore", false),
+            new HookSpec("event.province.controller.changed", PROVINCE, "setOccupiedByCivID", "(I)V", "ENTRY", "onProvinceControllerChange", false),
+            new HookSpec("event.menu.right_click", MENU, "actionElementPPM", "(I)V", "ENTRY", "onMenuElementRightClick", false),
+            new HookSpec("event.menu.hover", MENU_MANAGER, "actionMove", "(II)Z", "ENTRY", "onMenuMouseMove", false),
+            new HookSpec("event.battle.started", PROVINCE, "startBattle", "()V", "ENTRY", "onBattleStart", false),
+            new HookSpec("event.battle.ended", PROVINCE, "updateArmy_BattleSummary", "(Ljava/lang/String;)V", "RETURN", "onBattleEnded", false),
+            new HookSpec("event.siege.status", PROVINCE_DATA4, "setIsUnderSiege_Just", "(Z)V", "ENTRY", "onSiegeStatus", false),
+            new HookSpec("event.siege.progress", PROVINCE_DATA4, "setSiegeProgress", "(F)V", "RETURN", "onSiegeProgress", false),
+            new HookSpec("event.law.adopted", LAWS_MANAGER, "adoptReform", "(III)Z", "RETURN", "onLawAdoptedResult", false),
+            new HookSpec("event.event.decision", EVENTS_MANAGER, "takeEventDecision", "(IIII)V", "ENTRY", "onEventDecision", false),
+            new HookSpec("event.ai.update", AI_MANAGER, "updateAll", "()V", "ENTRY", "onAiUpdate", false),
+            new HookSpec("event.ai.decision", AI_MANAGER, "update_BuildInvest", "(I)V", "ENTRY", "onAiDecisionBefore", false),
+            new HookSpec("event.ai.decision", AI_MANAGER, "update_RecruitArmy", "(I)V", "ENTRY", "onAiDecisionBefore", false),
+            new HookSpec("event.ai.decision", AI_MANAGER, "update_RecruitGenerals", "(I)V", "ENTRY", "onAiDecisionBefore", false),
+            new HookSpec("event.ai.decision", AI_MANAGER, "update_CoresReligion", "(I)V", "ENTRY", "onAiDecisionBefore", false),
+            new HookSpec("event.ai.decision", AI_MANAGER, "update_MoveUnits", "(I)V", "ENTRY", "onAiDecisionBefore", false),
+            new HookSpec("event.ai.decision", AI_MANAGER, "update_ReorganizeArmiesAtPeace", "(I)V", "ENTRY", "onAiDecisionBefore", false),
+            new HookSpec("event.battle.created", BATTLE_MANAGER, "addBattle", "(Laoc/kingdoms/lukasz/map/battles/Battle;)V", "ENTRY", "onBattleCreated", false),
+            new HookSpec("event.battle.update", BATTLE, "updateBattle", "()V", "ENTRY", "onBattleUpdate", false),
+            new HookSpec("event.peace.treaty.before", PEACE_TREATY, "enforceDemands", "(Z)Z", "ENTRY", "onPeaceTreatyEnforceBefore", false),
+            new HookSpec("event.event.trigger", EVENT, "runTriggers", "(I)Z", "RETURN", "onEventTriggerResult", false),
+            new HookSpec("event.event.outcome.before", EVENT_OPTION, "executeOutcome", "(I)V", "ENTRY", "onEventOutcomeBefore", false)
     );
 
     public static final class Result {
@@ -140,7 +191,7 @@ public final class AdapterGenerator {
     public static Result generate(Path exe) {
         if (exe == null || !Files.isRegularFile(exe)) {
             Result r = new Result(false, null, null, null);
-            r.errors.add("aoh3.exe not found: " + exe);
+            r.errors.add("game archive not found: " + exe);
             return r;
         }
         String exeSha;
@@ -150,7 +201,7 @@ public final class AdapterGenerator {
             exeSize = Files.size(exe);
         } catch (IOException e) {
             Result r = new Result(false, null, null, null);
-            r.errors.add("unable to read aoh3.exe: " + e.getMessage());
+            r.errors.add("unable to read game archive: " + e.getMessage());
             return r;
         }
         String shortSha = exeSha.substring(0, 12);
@@ -184,7 +235,7 @@ public final class AdapterGenerator {
                 }
             }
         } catch (IOException e) {
-            result.errors.add("unable to open aoh3.exe as zip/jar: " + e.getMessage());
+            result.errors.add("unable to open game archive as zip/jar: " + e.getMessage());
         }
 
         List<Object> hooks = new ArrayList<Object>();

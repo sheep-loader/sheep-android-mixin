@@ -104,10 +104,12 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 - 使用内置的 R8/D8（`--min-api 26`）把 `.class` 转成 `classes.dex`，保留 `mod.json` 和资源文件，移除 `.class`。
 - 手机运行时通过 `InMemoryDexClassLoader` 从内存加载 DEX，按依赖顺序调用 `ModInitializer.onLoad(LoaderContext)`。
-- 手机上 `sheep-api` 是运行时内置的，**不要**在 `mod.json` 中声明 `"dependencies": {"sheep.api": ...}`，也**不要**把 `sheep/api/*` 打进 mod jar；`sheep.loader.*` 同样由运行时提供。
+- 手机运行时内置 `sheep-api` 0.9.0 共享基线；可以在 `mod.json` 中保留 `"dependencies": {"sheep.api": "^0.9.0"}`（由内置 API 版本自动满足），但**不要**把 `sheep/api/*` 或 `sheep.loader.*` 打进 mod jar。
 - 普通 JVM jar（只有 `.class` 没有 `classes.dex`）会给出 `use 'sheep mobile pack-mod'` 的错误提示并被跳过。
 - 单个代码 mod 初始化失败只记录错误并跳过，不影响其它 mod 与游戏本体。
-- `examples/example-mobile-code-mod` 是可转换的代码 mod 示例；`examples/example-mobile-code-mod-android.jar` 是已转换好的结果。`examples/example-mobile-data-mod/` 是数据 mod 示例（把 `GV_Peace.json` 的 `PEACE_TAKE_PROVINCES_FROM_ALLIES` 设为 `true`）。
+- 源码仓库的 `examples/example-mobile-code-mod` 是可转换的代码 mod 示例（用 `pack-mod` 生成 DEX jar；发布包不包含示例）；`examples/example-mobile-data-mod/` 是数据 mod 示例（把 `GV_Peace.json` 的 `PEACE_TAKE_PROVINCES_FROM_ALLIES` 设为 `true`）。
+
+0.9.0 共享基线在手机运行时同样可用：声明式规则（`mod.json` 的 `"rules"`，无需 JS）、`SheepApi.runSelfTest()`（写 `.sheep/reports/selftest-report.json`）、`SheepApi.reloadData()` / `LoaderContext.reloadData()` overlay 热重载、`LoaderContext.readResource()` 每 mod 资源读取、`SheepApi.mods()` 中包含内置 `sheep.api`。DEX 代码类本身不支持热重载。
 
 ### 1.6 图形管理器
 
@@ -134,7 +136,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 运行时还会调用 `SheepApiRuntime.onGameReady/onFrame/onShutdown/onDateChanged/onMonthChanged/onYearChanged`，等价于桌面 Mixin 的对应回调；`Scheduler.runOnMainThread` 在每帧 `render` 回调中排空队列。
 
-**不支持**：Mixin / 任意 ASM 字节码 mod（ART 没有运行时类转换；`mod.json` 带 `mixins` 的 mod 会被拒绝并给出原因）、桌面 Steam 相关分支（Android 上 `CFG.isDesktop()` 为 false，本来不会执行）。`EconomyIncomeEvent` 依赖的桌面 Mixin 未在手机端接入。
+**不支持**：Mixin / 任意 ASM 字节码 mod（ART 没有运行时类转换；`mod.json` 带 `mixins` 的 mod 会被拒绝并给出原因）、Nashorn JavaScript 脚本 mod（`scripts` / `scriptSandbox` 仅桌面 JVM 可用，缺失脚本引擎时只记录错误并跳过）、ASM 生成的原生按钮注入（`NativeMenuButtonRegistry` 仅桌面可用；普通 Scene2D `Ui` API 仍可用）、桌面 Steam 相关分支（Android 上 `CFG.isDesktop()` 为 false，本来不会执行）。`EconomyIncomeEvent` 依赖的桌面 Mixin 未在手机端接入。
 
 ---
 
@@ -173,9 +175,9 @@ taskset -c 0,1 env MAVEN_OPTS="-Xmx2g -XX:ActiveProcessorCount=2" \
   -Dsheep.test.apk=/path/to/inner.apk
 ```
 
-`scripts/package.sh` 会依次编译 core/api/runtime → 生成运行时 DEX → 打包全部模块 → 复制 `sheep-mobile-patcher.jar`、示例与文档 → 用修改工具把示例代码 mod 转成 DEX jar → 运行发布守卫。
+`scripts/package.sh` 会依次编译 core/api/runtime → 生成运行时 DEX → 打包全部模块 → 复制 `sheep-mobile-patcher.jar` 与文档 → 运行发布守卫。发布包**不包含任何示例/测试 mod**（`examples/` 仅保留在源码仓库，供开发调试）；需要示例时可自行用 `pack-mod` 转换源码仓库里的示例。
 
-发布守卫会检查：发布包内没有任何 `.apk`/游戏类/游戏资源，`sheep-mobile-patcher.jar` 内嵌 `sheep/mobile/runtime.dex`，工具 jar 中不允许出现 `aoc/`、`com/badlogic/` 等游戏/引擎类。
+发布守卫会检查：发布包内没有任何 `.apk`/游戏类/游戏资源，拒绝任何 `examples/`，`sheep-mobile-patcher.jar` 内嵌 `sheep/mobile/runtime.dex`，工具 jar 中不允许出现 `aoc/`、`com/badlogic/` 等游戏/引擎类。
 
 ---
 
@@ -183,6 +185,6 @@ taskset -c 0,1 env MAVEN_OPTS="-Xmx2g -XX:ActiveProcessorCount=2" \
 
 - 输入 APK 仅验证过 v1.035（玄星汉化/ANZ 改版内层 APK）；新版游戏如类/方法签名变化，`info` 会列出缺失 Hook。
 - DEX 包装方法由 baksmali/smali 重写；单元与离线校验覆盖了模板和真实 APK 的重新反汇编，但**尚未在真机运行**；首个真机版本若出现 ART 校验错误请反馈 `latest.log`。
-- 运行时 DEX 为单 DEX（约 0.2 MB），通过 `classesN.dex` 追加，不改变原 `classes.dex` 的方法数上限之外的约束。
+- 运行时 DEX 为单 DEX（约 0.35 MB），通过 `classesN.dex` 追加，不改变原 `classes.dex` 的方法数上限之外的约束。
 - 重签名默认使用工具自有密钥（`~/.sheep/mobile/keystore.p12`）；请保留该文件与 `keystore.properties`，否则无法覆盖安装以后用同一工具生成的更新版。
 - 公共目录方案依赖“所有文件访问”权限；Android 11+ 用户必须在系统设置中手动开启一次。若使用 `--mod-dir` 指向其它公共路径，同样需要该权限。

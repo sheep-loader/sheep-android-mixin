@@ -55,12 +55,80 @@ public final class SheepApi {
         return require().schedulerInternal();
     }
 
+    /**
+     * Configuration directory of the {@code sheep.api} mod itself. For your own
+     * mod use {@link #configDir(String)} / {@link #config(String, String)} or
+     * the per-mod {@code LoaderContext.configDir()}.
+     */
     public static Path configDir() {
         return require().context().configDir();
     }
 
+    /**
+     * Per-mod configuration directory: {@code sheep-mod/.sheep/config/<modId>}.
+     * The mod id is validated against path traversal.
+     */
+    public static Path configDir(String modId) {
+        validateModId(modId);
+        return require().context().loader().sheepHome().resolve(".sheep").resolve("config").resolve(modId);
+    }
+
+    /**
+     * Loads a JSON config from {@code sheep.api}'s own config directory. Kept
+     * for backwards compatibility; mods should use {@link #config(String, String)}.
+     */
     public static ModConfig config(String fileName) {
         return ModConfig.load(configDir(), fileName);
+    }
+
+    /** Loads a JSON config from the given mod's isolated config directory. */
+    public static ModConfig config(String modId, String fileName) {
+        if (fileName == null || fileName.trim().isEmpty()) {
+            throw new IllegalArgumentException("config fileName is required");
+        }
+        return ModConfig.load(configDir(modId), fileName);
+    }
+
+    private static void validateModId(String modId) {
+        if (modId == null || modId.trim().isEmpty()) {
+            throw new IllegalArgumentException("mod id is required");
+        }
+        if (modId.indexOf('/') >= 0 || modId.indexOf('\\') >= 0 || modId.contains("..")) {
+            throw new IllegalArgumentException("invalid mod id: " + modId);
+        }
+    }
+
+    /** True when the current thread is the game main/render thread. */
+    public static boolean isMainThread() {
+        return require().context().isMainThread();
+    }
+
+    /** True when dev mode is enabled (-Dsheep.dev=true / SHEEP_DEV=1). */
+    public static boolean isDevMode() {
+        return require().context().isDevMode();
+    }
+
+    /** Rebuilds the data/JSON/language overlay from disk (dev hot reload). */
+    public static boolean reloadData() {
+        return require().context().reloadData();
+    }
+
+    /** Disposes and reloads all JavaScript script mods and declarative rules from disk (dev hot reload). */
+    public static boolean reloadScripts() {
+        sheep.api.rules.RuleEngine.reloadAll(require().context());
+        sheep.api.script.ScriptRuntime.reloadAll(require().context());
+        return true;
+    }
+
+    /** Disposes and reloads only declarative JSON rules from disk. */
+    public static boolean reloadRules() {
+        sheep.api.rules.RuleEngine.reloadAll(require().context());
+        return true;
+    }
+
+    /** Runs the built-in API self test and writes .sheep/reports/selftest-report.json. */
+    public static sheep.api.core.SelfTest.Result runSelfTest() {
+        return sheep.api.core.SelfTest.run();
     }
 
     public static String modId() {
@@ -81,6 +149,11 @@ public final class SheepApi {
 
     public static Path gameRoot() {
         return require().context().loader().gameRoot();
+    }
+
+    /** Mod root directory (usually {@code <gameDir>/sheep-mod}). */
+    public static Path sheepHome() {
+        return require().context().loader().sheepHome();
     }
 
     /** Read-only access to game date/time values. */

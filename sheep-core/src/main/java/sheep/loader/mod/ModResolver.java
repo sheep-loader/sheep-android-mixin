@@ -79,7 +79,12 @@ public final class ModResolver {
                 for (Map.Entry<String, String> dep : m.dependencies.entrySet()) {
                     ModManifest target = candidates.get(dep.getKey());
                     String reason = null;
-                    if (target == null) {
+                    if (target == null && androidDex && "sheep.api".equals(dep.getKey())) {
+                        // The Android runtime embeds sheep-api instead of loading sheep-api.jar from sheep-mod/.
+                        if (!SemVer.satisfies(Adapter.API_VERSION, dep.getValue())) {
+                            reason = "dependency 'sheep.api' version " + Adapter.API_VERSION + " does not satisfy " + dep.getValue();
+                        }
+                    } else if (target == null) {
                         reason = "missing dependency '" + dep.getKey() + "' (" + dep.getValue() + ")";
                     } else if (failed.contains(target.id)) {
                         reason = "dependency '" + dep.getKey() + "' is disabled";
@@ -112,7 +117,9 @@ public final class ModResolver {
             for (String id : active) {
                 ModManifest m = candidates.get(id);
                 for (String dep : m.dependencies.keySet()) {
-                    addEdge(outgoing, indegree, dep, id);
+                    if (outgoing.containsKey(dep)) {
+                        addEdge(outgoing, indegree, dep, id);
+                    }
                 }
                 for (String after : m.loadAfter) {
                     if (outgoing.containsKey(after) && !after.equals(id)) {

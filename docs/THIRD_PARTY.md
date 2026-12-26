@@ -55,18 +55,6 @@ THE POSSIBILITY OF SUCH DAMAGE.
 
 ## libGDX (compile-time only)
 
-`sheep-loader`, `sheep-api` and examples compile against the public libGDX 1.12.1 API (`Files`, `FileHandle`, Scene2D/Scene2D.UI; Apache License 2.0).
+`sheep-loader`, `sheep-api` and examples compile against the public libGDX 1.10.0 API (lowest supported game runtime; compatible with the 1.13.0 runtime bundled in 2024 builds) (`Files`, `FileHandle`, Scene2D/Scene2D.UI; Apache License 2.0).
 libGDX classes are **not** bundled; at runtime they are provided by the user's own Age of History 3 installation.
 
-## 手机修改工具（sheep-mobile-patcher.jar，仅工具，不分发游戏文件）
-
-`sheep-mobile-patcher.jar` 聚合了以下第三方开源库，用于在桌面本地改写 APK 与转换 mod；各库仍受其自身许可证约束：
-
-- **dexlib2 / baksmali / smali 2.5.2**（`org.smali`）：反汇编/汇编 DEX，BSD 风格许可证（Copyright Jesus Freke 等，详见上游 LICENSE）。
-- **axml 2.1.3**（`de.upb.cs.swt:axml`，pxb.android axml）：读取/写入二进制 AndroidManifest.xml，Apache License 2.0。
-- **apksig 8.13.2**（`com.android.tools.build:apksig`）：APK v1+v2 签名，Apache License 2.0。
-- **R8 / D8 8.13.25**（`com.android.tools:r8`）：把代码 mod 的 JVM class 转为 DEX，BSD 3-Clause 许可证。
-- **SLF4J 1.7.36**（api + nop）：日志门面，MIT License。
-- **org.smali:util / guava 等传递依赖**：遵循各自许可证。
-
-手机运行时 DEX（`sheep/mobile/runtime.dex`）只包含本项目代码（以及编译后的 `sheep-api`/`sheep-core` 子集），不包含 libGDX 或任何游戏类；libGDX 与游戏类由用户手机上的游戏本体提供。

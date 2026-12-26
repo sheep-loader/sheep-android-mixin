@@ -14,12 +14,23 @@ public final class TestCodeMod implements ModInitializer {
     static volatile String loaderVersion;
     static volatile String modId;
     static volatile int modCount;
+    static volatile boolean apiPresent;
+    static volatile boolean resourceRead;
+    static volatile boolean mainThread;
 
     @Override
     public void onLoad(LoaderContext context) {
         modId = context.mod().id();
         loaderVersion = context.loader().loaderVersion();
         modCount = context.loadedMods().size();
+        apiPresent = context.isModLoaded("sheep.api");
+        mainThread = context.isMainThread();
+        try {
+            byte[] bytes = context.readResource("mod.json");
+            resourceRead = bytes != null && new String(bytes, java.nio.charset.StandardCharsets.UTF_8).contains("demo.code");
+        } catch (Exception e) {
+            resourceRead = false;
+        }
         context.logger().info("test code mod loaded");
         SheepApi.events().on(TurnStartEvent.class, new java.util.function.Consumer<TurnStartEvent>() {
             @Override public void accept(TurnStartEvent e) {

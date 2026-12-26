@@ -58,6 +58,8 @@ public final class SheepMobileRuntime {
     private Adapter adapter;
     private ModResolution resolution;
     private OverlayEngine overlay;
+    private SheepFiles filesWrapper;
+    private ModInfo apiInfo;
     private ClassLoader modClassLoaderChain;
     private volatile boolean disabled;
     private volatile boolean safeMode;
@@ -166,7 +168,8 @@ public final class SheepMobileRuntime {
             } else {
                 overlay = new OverlayEngine(new MobileBaseFileSource(originalFiles),
                         sheepHome.resolve(".sheep").resolve("cache"), sources, log);
-                Gdx.files = new SheepFiles(originalFiles, overlay);
+                filesWrapper = new SheepFiles(originalFiles, overlay);
+                Gdx.files = filesWrapper;
                 filesInstalled = true;
                 log.info("Installed overlay file system wrapper");
             }
@@ -222,7 +225,7 @@ public final class SheepMobileRuntime {
 
     private void initApi() {
         try {
-            ModInfo apiInfo = new ModInfo("sheep.api", "Sheep API", Adapter.API_VERSION, null, false);
+            apiInfo = new ModInfo("sheep.api", "Sheep API", Adapter.API_VERSION, null, false);
             MobileLoaderContext ctx = new MobileLoaderContext(this, apiInfo);
             SheepApiRuntime.init(ctx);
             apiInitialized = true;
@@ -393,6 +396,10 @@ public final class SheepMobileRuntime {
         }
     }
 
+    public boolean isMainThread() {
+        return Thread.currentThread() == mainThread;
+    }
+
     public void runOnMainThread(Runnable task) {
         if (task == null) {
             throw new NullPointerException("task");
@@ -435,6 +442,38 @@ public final class SheepMobileRuntime {
         }
     }
 
+    /**
+     * Rebuilds the overlay from the active mods on disk (dev/data hot reload).
+     * Android mods still cannot hot reload DEX bytecode, only overlay/JSON/language data.
+     */
+    public synchronized boolean reloadOverlays() {
+        try {
+            if (originalFiles == null) {
+                return false;
+            }
+            List<OverlayEngine.Source> sources = new ArrayList<OverlayEngine.Source>();
+            int order = 0;
+            for (ModManifest m : activeMods) {
+                sources.add(new OverlayEngine.Source(m.id, order++, m.source, m.archive));
+            }
+            OverlayEngine next = new OverlayEngine(new MobileBaseFileSource(originalFiles),
+                    sheepHome.resolve(".sheep").resolve("cache"), sources, log);
+            overlay = next;
+            if (filesWrapper != null) {
+                filesWrapper.setOverlay(next);
+            }
+            if (log != null) {
+                log.info("Reloaded data overlay (" + next.overlayPaths().size() + " target(s))");
+            }
+            return true;
+        } catch (Throwable t) {
+            if (log != null) {
+                log.error("Overlay reload failed", t);
+            }
+            return false;
+        }
+    }
+
     // ------------------------------------------------------------------
     // Accessors
     // ------------------------------------------------------------------
@@ -464,11 +503,24 @@ public final class SheepMobileRuntime {
     }
 
     public ModInfo modInfo(String id) {
+        if ("sheep.api".equals(id) && apiInfo != null) {
+            return apiInfo;
+        }
         return activeInfos.get(id);
     }
 
     public List<ModInfo> loadedMods() {
-        return new ArrayList<ModInfo>(activeInfos.values());
+        List<ModInfo> out = new ArrayList<ModInfo>();
+        if (apiInfo != null) {
+            out.add(apiInfo);
+        }
+        for (ModInfo info : activeInfos.values()) {
+            if (apiInfo != null && apiInfo.id().equals(info.id())) {
+                continue;
+            }
+            out.add(info);
+        }
+        return out;
     }
 
     public LoaderInfo loaderInfo() {

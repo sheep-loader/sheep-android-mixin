@@ -7,7 +7,7 @@ import zipfile
 
 ALLOWED_TOP = {
     "README.md", "LICENSE", "LICENSE-CLOSED-SOURCE.md", "VERSION", "install.bat", "uninstall.bat", "install.sh", "uninstall.sh",
-    "sheep-installer.jar", "sheep-mobile-patcher.jar", "payload", "docs", "examples",
+    "sheep-installer.jar", "sheep-mobile-patcher.jar", "payload", "docs",
 }
 ALLOWED_EXT = {".md", ".bat", ".sh", ".jar", ".json"}
 RUNTIME_LIBS = {
@@ -43,17 +43,12 @@ def allowed_file_path(rel):
         return True
     if rel.startswith("docs/") and rel.count("/") == 1 and rel.endswith(".md"):
         return True
-    if rel.startswith("examples/") and rel.count("/") == 1 and rel.endswith(".jar"):
-        return True
-    if rel.startswith("examples/example-mobile-data-mod/") and rel.endswith(".json"):
-        return True
     return False
 
 
 def inspect_jar(path, rel, errors):
     lib_name = rel.split("/")[2] if rel.startswith("payload/lib/") else None
     is_patcher = rel == "sheep-mobile-patcher.jar"
-    is_example = rel.startswith("examples/")
     try:
         with zipfile.ZipFile(path) as zf:
             bad = zf.testzip()
@@ -70,8 +65,7 @@ def inspect_jar(path, rel, errors):
                     fail(errors, f"{rel}: contains forbidden game/engine entry {name}")
                 if any(low.endswith(ext) for ext in FORBIDDEN_ENTRY_EXT):
                     fail(errors, f"{rel}: contains forbidden binary/asset entry {name}")
-                if low.endswith(".apk") or low.endswith(".dex") and not (
-                        name == "sheep/mobile/runtime.dex" or (is_example and low.startswith("classes"))):
+                if low.endswith(".apk") or low.endswith(".dex") and name != "sheep/mobile/runtime.dex":
                     fail(errors, f"{rel}: unexpected dex/apk entry {name}")
                 if low.endswith(".class") and name != "module-info.class":
                     if lib_name is not None:
@@ -86,7 +80,7 @@ def inspect_jar(path, rel, errors):
                         fail(errors, f"{rel}: class outside sheep/ namespace: {name}")
                 if name.startswith("game/") and not name.startswith("game/sheep_example/"):
                     fail(errors, f"{rel}: contains game/ data entry {name}")
-                if name.startswith("patches/") and not (rel.startswith("examples/") and low.endswith(".patch.json")):
+                if name.startswith("patches/"):
                     fail(errors, f"{rel}: unexpected patches/ entry {name}")
                 if name.startswith("templates/") and rel != "sheep-installer.jar":
                     fail(errors, f"{rel}: unexpected templates/ entry {name}")
@@ -111,14 +105,10 @@ def main():
         "payload/loader/sheep-agent.jar", "payload/api/sheep-api.jar",
         "payload/lib/sponge-mixin-0.15.5.jar", "payload/lib/asm-9.6.jar",
         "docs/MOD_FORMAT.md", "docs/PATCH_FORMAT.md", "docs/API.md",
-        "examples/example-code-mod.jar", "examples/example-data-mod.jar", "examples/example-mixin-mod.jar",
     ]
     if not pc_only:
         required += [
             "sheep-mobile-patcher.jar", "docs/MOBILE.md",
-            "examples/example-mobile-code-mod-android.jar",
-            "examples/example-mobile-data-mod/mod.json",
-            "examples/example-mobile-data-mod/patches/game/gameValues/GV_Peace.json.patch.json",
         ]
     for r in required:
         if not os.path.isfile(os.path.join(root, r)):
@@ -135,6 +125,8 @@ def main():
     adapters = [f for f in os.listdir(adapter_dir) if f.endswith(".json")] if os.path.isdir(adapter_dir) else []
     if not adapters:
         fail(errors, "payload/adapters has no adapter json")
+    if os.path.exists(os.path.join(root, "examples")):
+        fail(errors, "release package must not contain examples/ (default test mods)")
     for f in adapters:
         p = os.path.join(adapter_dir, f)
         try:
@@ -181,8 +173,6 @@ def main():
             elif rel == "payload" or rel.startswith("payload/loader") or rel.startswith("payload/api") or rel.startswith("payload/adapters") or rel.startswith("payload/lib"):
                 pass
             elif rel == "docs" or rel.startswith("docs/"):
-                pass
-            elif rel == "examples" or rel.startswith("examples/"):
                 pass
             else:
                 fail(errors, f"unexpected directory: {rel}")

@@ -8,6 +8,7 @@ import sheep.loader.mod.ModConfig;
 import sheep.loader.mod.ModManifest;
 import sheep.loader.mod.ModResolution;
 import sheep.loader.mod.ModResolver;
+import sheep.loader.util.GameTarget;
 import sheep.loader.util.Hashes;
 
 import javax.swing.BorderFactory;
@@ -156,7 +157,7 @@ final class SheepManagerGui extends JFrame {
             }
         }
         Path cwd = Paths.get(System.getProperty("user.dir", ".")).toAbsolutePath().normalize();
-        if (Files.isRegularFile(cwd.resolve("aoh3.exe"))) {
+        if (GameTarget.resolve(cwd) != null) {
             return cwd;
         }
         return cwd;
@@ -593,6 +594,11 @@ final class SheepManagerGui extends JFrame {
         diagArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
         diagArea.setText(Messages.get("status.ready") + "\n");
         panel.add(new JScrollPane(diagArea), BorderLayout.CENTER);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        JButton report = new JButton(Messages.get("button.exportReport"));
+        report.addActionListener(e -> doReport());
+        buttons.add(report);
+        panel.add(buttons, BorderLayout.SOUTH);
         return panel;
     }
 
@@ -624,7 +630,7 @@ final class SheepManagerGui extends JFrame {
     }
 
     private void updateStatusFromState() {
-        if (gameDir == null || !Files.isRegularFile(gameDir.resolve("aoh3.exe"))) {
+        if (gameDir == null || GameTarget.resolve(gameDir) == null) {
             setStatus(Messages.get("status.noGame"));
             return;
         }
@@ -661,7 +667,8 @@ final class SheepManagerGui extends JFrame {
         if (modModel != null) {
             modModel.setRowCount(0);
         }
-        if (gameDir == null || !Files.isRegularFile(gameDir.resolve("aoh3.exe"))) {
+        Path target = gameDir == null ? null : GameTarget.resolve(gameDir);
+        if (target == null) {
             return;
         }
         try {
@@ -669,15 +676,15 @@ final class SheepManagerGui extends JFrame {
             if (!Files.isDirectory(sheepHome)) {
                 return;
             }
-            String sha = Hashes.sha256Hex(gameDir.resolve("aoh3.exe"));
-            Adapter adapter = AdapterGenerator.resolveAdapter(gameDir, gameDir.resolve("aoh3.exe"), SheepManagerGui.class.getClassLoader());
+            String sha = Hashes.sha256Hex(target);
+            Adapter adapter = AdapterGenerator.resolveAdapter(gameDir, target, SheepManagerGui.class.getClassLoader());
             if (adapter == null) {
                 ModRow row = new ModRow();
                 row.id = "(game)";
                 row.version = "";
-                row.name = "aoh3.exe";
+                row.name = GameTarget.name(target);
                 row.source = "";
-                row.status = Messages.get("status.error", "unsupported aoh3.exe sha256 " + sha);
+                row.status = Messages.get("status.error", "unsupported " + GameTarget.name(target) + " sha256 " + sha);
                 row.error = row.status;
                 rows.add(row);
             } else {
@@ -1005,6 +1012,19 @@ final class SheepManagerGui extends JFrame {
         });
     }
 
+    private void doReport() {
+        applyDirField();
+        if (!checkGameDir()) return;
+        final Path dir = gameDir;
+        runBackground(Messages.get("status.busy"), new Callable<String>() {
+            @Override
+            public String call() throws Exception {
+                Path out = DiagnosticReport.write(dir, null);
+                return Messages.get("status.reportSaved", out.toString());
+            }
+        });
+    }
+
     private void doUninstall() {
         applyDirField();
         if (!checkGameDir()) return;
@@ -1114,7 +1134,7 @@ final class SheepManagerGui extends JFrame {
     }
 
     private boolean checkGameDir() {
-        if (gameDir == null || !Files.isRegularFile(gameDir.resolve("aoh3.exe"))) {
+        if (gameDir == null || GameTarget.resolve(gameDir) == null) {
             showError(Messages.get("status.noGame"));
             return false;
         }

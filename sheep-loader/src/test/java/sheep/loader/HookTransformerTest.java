@@ -40,23 +40,31 @@ class HookTransformerTest {
             "aoc/kingdoms/lukasz/map/province/Province",
             "aoc/kingdoms/lukasz/map/civilization/Civilization",
             "aoc/kingdoms/lukasz/map/map/MapScenarios",
-            "aoc/kingdoms/lukasz/menus/NewGame/NewGame"
+            "aoc/kingdoms/lukasz/menus/NewGame/NewGame",
+            "aoc/kingdoms/lukasz/map/province/data/ProvinceData4",
+            "aoc/kingdoms/lukasz/map/LawsManager",
+            "aoc/kingdoms/lukasz/events/EventsManager",
+            "aoc/kingdoms/lukasz/jakowski/AI/AI_Manager",
+            "aoc/kingdoms/lukasz/map/battles/BattleManager",
+            "aoc/kingdoms/lukasz/map/battles/Battle",
+            "aoc/kingdoms/lukasz/map/PeaceTreaty",
+            "aoc/kingdoms/lukasz/events/Event",
+            "aoc/kingdoms/lukasz/events/EventOption"
     };
 
     @Test
     void transformsBothSupportedBuildsAndPassesAsmVerification() throws Exception {
         Path oldExe = Paths.get("/home/sheep_mc/CWR历史时代3/aoh3.exe");
         Path newExe = Paths.get("/home/sheep_mc/aoh3-system/aoh3.exe");
+        Path steamJar = Paths.get("/home/sheep_mc/aoh3-system/Age_of_History_3_steam/game.jar");
         int tested = 0;
-        if (Files.isRegularFile(oldExe)) {
-            verifyBuild(oldExe);
-            tested++;
+        for (Path target : new Path[]{oldExe, newExe, steamJar}) {
+            if (Files.isRegularFile(target)) {
+                verifyBuild(target);
+                tested++;
+            }
         }
-        if (Files.isRegularFile(newExe)) {
-            verifyBuild(newExe);
-            tested++;
-        }
-        Assumptions.assumeTrue(tested > 0, "No local aoh3.exe builds available for offline transform smoke test");
+        Assumptions.assumeTrue(tested > 0, "No local aoh3.exe / Steam game.jar builds available for offline transform smoke test");
         assertTrue(tested > 0);
     }
 

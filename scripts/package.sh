@@ -26,7 +26,7 @@ else
 fi
 
 rm -rf "${DIST}"
-mkdir -p "${DIST}/payload/loader" "${DIST}/payload/api" "${DIST}/payload/adapters" "${DIST}/payload/lib" "${DIST}/docs" "${DIST}/examples"
+mkdir -p "${DIST}/payload/loader" "${DIST}/payload/api" "${DIST}/payload/adapters" "${DIST}/payload/lib" "${DIST}/docs"
 
 cp sheep-installer/target/sheep-installer.jar "${DIST}/sheep-installer.jar"
 if [ "$PC_ONLY" != "1" ]; then
@@ -46,17 +46,6 @@ if [ "$PC_ONLY" = "1" ]; then
   done
 else
   cp docs/*.md "${DIST}/docs/"
-fi
-cp examples/example-code-mod/target/example-code-mod.jar "${DIST}/examples/"
-cp examples/example-data-mod/target/example-data-mod.jar "${DIST}/examples/"
-cp examples/example-mixin-mod/target/example-mixin-mod.jar "${DIST}/examples/"
-if [ "$PC_ONLY" != "1" ]; then
-  mkdir -p "${DIST}/examples/example-mobile-data-mod"
-  # Mobile examples: data mod folder + JVM code mod converted to a DEX mod jar by the patcher tool.
-  cp -r examples/example-mobile-data-mod/. "${DIST}/examples/example-mobile-data-mod/"
-  java -Xmx1g -jar "${DIST}/sheep-mobile-patcher.jar" pack-mod \
-    examples/example-mobile-code-mod/target/example-mobile-code-mod.jar \
-    -o "${DIST}/examples/example-mobile-code-mod-android.jar"
 fi
 printf '%s\n' "${VERSION}" > "${DIST}/VERSION"
 

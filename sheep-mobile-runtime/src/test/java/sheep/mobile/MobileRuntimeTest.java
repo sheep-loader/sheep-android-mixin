@@ -5,6 +5,7 @@ import com.badlogic.gdx.files.FileHandle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import sheep.api.SheepApi;
 import sheep.loader.adapter.Adapter;
 import sheep.loader.api.GameHooks;
 import sheep.loader.log.SheepLog;
@@ -100,8 +101,10 @@ class MobileRuntimeTest {
         write(root.resolve("game/GV_Peace.json"), "{PEACE_TAKE_PROVINCES_FROM_ALLIES: false}");
         Path modDir = tmp.resolve("sheep-mod");
         Path data = modDir.resolve("demo.data");
-        write(data.resolve("mod.json"), "{\"schema\":2,\"id\":\"demo.data\",\"name\":\"Demo Data\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{}}");
+        write(data.resolve("mod.json"), "{\"schema\":2,\"id\":\"demo.data\",\"name\":\"Demo Data\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"dependencies\":{\"sheep.api\":\"^0.9.0\"},\"rules\":[\"rules/main.json\"],\"entrypoints\":{}}");
         write(data.resolve("game/Base.txt"), "overlay");
+        write(data.resolve("rules/main.json"),
+                "{\"rules\":[{\"id\":\"log-turn\",\"on\":\"turnStart\",\"when\":{\"days\":5},\"do\":[{\"action\":\"log\",\"message\":\"rule-hit-{event.days}\"}]}]}");
         write(data.resolve("patches/game/GV_Peace.json.patch.json"),
                 "{\"ops\":[{\"op\":\"set\",\"path\":\"$.PEACE_TAKE_PROVINCES_FROM_ALLIES\",\"value\":true}]}");
         Path codeJar = modDir.resolve("demo-code.jar");
@@ -144,8 +147,12 @@ class MobileRuntimeTest {
         // code mod + API
         assertEquals("demo.code", TestCodeMod.modId);
         assertEquals(Adapter.LOADER_VERSION, TestCodeMod.loaderVersion);
-        assertEquals(2, TestCodeMod.modCount);
+        assertEquals(3, TestCodeMod.modCount);
+        assertTrue(TestCodeMod.apiPresent);
+        assertTrue(TestCodeMod.resourceRead);
+        assertTrue(TestCodeMod.mainThread);
         assertNotNull(rt.modInfo("demo.data"));
+        assertNotNull(rt.modInfo("sheep.api"));
         assertNull(rt.modInfo("bad.jvm"));
         assertNotNull(SheepMobileRuntime.class.getClassLoader());
 
@@ -163,6 +170,15 @@ class MobileRuntimeTest {
         assertTrue(log.contains("Loaded code mod demo.code"), log);
         assertTrue(log.contains("bad.jvm"), log);
         assertTrue(log.contains("pack-mod"), log);
+        assertTrue(log.contains("rule-hit-5"), log);
+
+        // 0.9.0 baseline: data hot reload and built-in API self-test are available on mobile too.
+        write(data.resolve("game/Base.txt"), "overlay2");
+        assertTrue(SheepApi.reloadData());
+        assertEquals("overlay2", Gdx.files.internal("game/Base.txt").readString("UTF-8"));
+        sheep.api.core.SelfTest.Result selfTest = SheepApi.runSelfTest();
+        assertTrue(selfTest.ok(), selfTest.summary());
+        assertTrue(Files.isRegularFile(modDir.resolve(".sheep/reports/selftest-report.json")));
         MobileHooks.onDispose();
     }
 
