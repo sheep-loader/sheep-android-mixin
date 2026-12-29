@@ -1,8 +1,15 @@
 # Sheep Android Mixin
 
+[![CI](https://github.com/sheep-loader/sheep-android-mixin/actions/workflows/ci.yml/badge.svg)](https://github.com/sheep-loader/sheep-android-mixin/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/sheep-loader/sheep-android-mixin)](https://github.com/sheep-loader/sheep-android-mixin/releases/latest)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
+
 **Android Mixin 翻译 MVP（基于 sheep-loader 0.9.0 Android 基线）**
 
-本仓库是 `sheep-loader-android` 的独立私有开发仓库，专注一件事：**把 JVM 上的 Mixin Mod 在 PC 侧翻译成 Android 运行时能执行的 Hook，并让手机端加载器加载这些翻译产物。**
+本仓库是 `sheep-loader-android` 的独立开发仓库，专注一件事：**把 JVM 上的 Mixin Mod 在 PC 侧翻译成 Android 运行时能执行的 Hook，并让手机端加载器加载这些翻译产物。**
+
+- 最新发布：[GitHub Releases](https://github.com/sheep-loader/sheep-android-mixin/releases/latest)（发布资产 `sheep-android-mixin-<version>-translator.jar`、源码 zip 及 `.sha256`；本地 `release/` 仅用于开发构建，不提交到 git）
+- 贡献要求：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全问题：[SECURITY.md](SECURITY.md) · 支持：[SUPPORT.md](SUPPORT.md) · 行为准则：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 它不是一个完整的 SpongePowered Mixin 运行时，也不是通用 ART Hook 引擎；目前实现的是第一阶段的**固定 Hook 事件后端**：只把常见方法级 `@Inject` 映射到手机端已有的 DEX 包装点。
 
@@ -88,18 +95,26 @@ PC 端负责翻译和校验，手机端只负责识别已翻译产物、注册 H
 
 ### 3.1 构建
 
-需要 JDK 8+、Maven；打包/生成运行时 DEX 还需要 Android SDK（`d8`、`android.jar`）和 libGDX 依赖。
+需要 JDK 17（编译目标 Java 8 字节码）、Maven Wrapper（`./mvnw`）；打包/生成运行时 DEX 还需要 Android SDK（`d8`、`android.jar`）和 libGDX 依赖（`com.badlogicgames.gdx:gdx:1.12.1`）。
 
 ```bash
 # 运行测试（包含翻译器、运行时 Hook、ModResolver 等）
-mvn -q test
+./mvnw -q -B test
 
-# 构建修改工具（会生成 sheep-mobile-patcher/target/sheep-mobile-patcher.jar）
-mvn -q -T1 -pl sheep-mobile-patcher,examples/example-mobile-mixin -am package -DskipTests
+# 检查 API 站点是否为最新生成结果
+python3 scripts/generate-api-html.py --check
 
-# 如需重新生成嵌入 patcher 的 runtime.dex（默认不随 git 提交）
+# 完整打包：生成 runtime.dex、translator.jar、源码 zip 与 .sha256 到 release/
+bash scripts/package.sh
+
+# 仅构建修改工具（会生成 sheep-mobile-patcher/target/sheep-mobile-patcher.jar）
+./mvnw -q -B -T1 -pl sheep-mobile-patcher,examples/example-mobile-mixin -am package -DskipTests
+
+# 如需单独重新生成嵌入 patcher 的 runtime.dex（默认不随 git 提交）
 bash scripts/build-mobile-runtime.sh
 ```
+
+发布由 `.github/workflows/release.yml` 在推送 `v*` tag 或手动触发时执行：运行测试、校验站点、打包并将 `release/sheep-android-mixin-<version>-translator.jar`（及 `.sha256`）与源码 zip 上传到 GitHub Release；CI 在每次 push/PR 时运行同一套测试与打包校验。
 
 > `sheep-mobile-patcher/src/main/resources/sheep/mobile/runtime.dex` 是构建产物（被 `.gitignore` 忽略）。
 > 如果只运行 `mvn package` 而没运行 `scripts/build-mobile-runtime.sh`，需要先确保该文件存在或通过打包脚本生成，否则手机运行时不会包含最新的 `AndroidMixinRuntime` 和 Hook 分发逻辑。
@@ -139,6 +154,12 @@ Registered N translated Android Mixin hook(s) for mod <modId>
 ```
 
 如果 jar 仍是原始 Mixin jar（`mod.json` 带 `mixins` 且没有 `androidMixins`），`ModResolver.resolveAndroid` 会拒绝加载并提示先用 `pack-mod` 翻译。
+
+---
+
+### 3.4 下载发布包
+
+从 [GitHub Releases](https://github.com/sheep-loader/sheep-android-mixin/releases/latest) 下载 `sheep-android-mixin-<version>-translator.jar` 与同名 `.sha256`，校验后直接运行 `java -jar sheep-android-mixin-<version>-translator.jar ...`（命令与上文 `sheep-mobile-patcher.jar` 相同）。
 
 ---
 
