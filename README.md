@@ -1,7 +1,7 @@
 # Sheep Android Mixin
 
 [![CI](https://github.com/sheep-loader/sheep-android-mixin/actions/workflows/ci.yml/badge.svg)](https://github.com/sheep-loader/sheep-android-mixin/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/sheep-loader/sheep-android-mixin)](https://github.com/sheep-loader/sheep-android-mixin/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.9.0-blue)](https://github.com/sheep-loader/sheep-android-mixin/releases/latest)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
 
 **Android Mixin 翻译 MVP（基于 sheep-loader 0.9.0 Android 基线）**
