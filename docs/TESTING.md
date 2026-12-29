@@ -8,7 +8,7 @@
 cd sheep-loader
 mvn test
 bash scripts/package.sh
-python3 scripts/verify-release.py dist/sheep-loader-<version>
+python3 scripts/verify-release.py release/sheep-loader-<version>
 ```
 
 通过标准：
