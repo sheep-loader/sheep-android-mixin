@@ -1,27 +1,31 @@
-# Third-party notices
+[中文](THIRD_PARTY.md) | [English](THIRD_PARTY.en.md)
 
-The Sheep loader distribution contains no game files, no game assets and no JRE.
+# 第三方声明
 
-## Project license / 项目许可证
+Sheep 加载器发行包不包含任何游戏文件、游戏资源和 JRE。
 
-The original code of sheep-loader, sheep-api, sheep-installer and the bundled examples is **dual-licensed**:
+## 项目许可证
 
-1. **GPL-3.0-or-later** (GNU General Public License version 3 or any later version) — see the repository root `LICENSE` file;
-2. **Sheep Authorized Closed-Source License** — see `LICENSE-CLOSED-SOURCE.md`. Closed-source use/modification/distribution is allowed **only with prior written authorization** from the copyright holder, requires attribution, and does not automatically extend to downstream recipients. Downstream recipients that want to use or redistribute closed-source must obtain separate written authorization from the copyright holder; otherwise they must comply with GPL-3.0-or-later (open-source obligations).
+sheep-loader、sheep-api、sheep-installer 及随附示例的原始代码采用**双许可证**：
 
-Without such written authorization, users may only use the project under GPL-3.0-or-later. The third-party components below remain under their own licenses and are not relicensed by the project's dual license.
+1. **GPL-3.0-or-later**（GNU 通用公共许可证第 3 版或任何更新版本）——参见仓库根目录的 `LICENSE` 文件；
+2. **Sheep 授权闭源许可证**——参见 `LICENSE-CLOSED-SOURCE.md`。闭源使用、修改和分发**仅在事先获得版权持有人书面授权的情况下**才被允许，必须署名，并且该授权不会自动延伸至下游接收者。希望闭源使用或再分发的下游接收者必须另行取得版权持有人的书面授权；否则必须遵守 GPL-3.0-or-later（开源义务）。
 
-The following third-party components are bundled under `payload/lib/` (installed to `sheep-mod/.sheep/lib/`) and loaded at runtime by the loader agent:
+在没有此类书面授权的情况下，用户只能依据 GPL-3.0-or-later 使用本项目。以下第三方组件仍受其各自许可证约束，不因本项目的双许可证而重新授权。
 
-## SpongePowered Mixin 0.15.5 (Fabric fork, Mixin 0.8.7)
+以下第三方组件打包在 `payload/lib/` 下（安装到 `sheep-mod/.sheep/lib/`），由加载器代理在运行时加载：
 
-Bytecode Mixin runtime used for `@Mixin` / `@Inject` / `@Redirect` etc. File: `sponge-mixin-0.15.5.jar`.
-Licensed under the MIT License — https://github.com/FabricMC/Mixin (see `LICENSE.txt` inside the jar).
+## SpongePowered Mixin 0.15.5（Fabric 分支，Mixin 0.8.7）
+
+用于 `@Mixin` / `@Inject` / `@Redirect` 等的字节码 Mixin 运行时。文件：`sponge-mixin-0.15.5.jar`。
+依据 MIT 许可证授权——https://github.com/FabricMC/Mixin（参见 jar 内的 `LICENSE.txt`）。
 
 ## ASM 9.6
 
-Files: `asm-9.6.jar`, `asm-tree-9.6.jar`, `asm-commons-9.6.jar`, `asm-util-9.6.jar`, `asm-analysis-9.6.jar`.
-Used by the loader transformer and the Mixin runtime.
+文件：`asm-9.6.jar`、`asm-tree-9.6.jar`、`asm-commons-9.6.jar`、`asm-util-9.6.jar`、`asm-analysis-9.6.jar`。
+由加载器转换器与 Mixin 运行时使用。
+
+以下为 ASM 的许可证原文：
 
 ```text
 ASM: a very small and fast Java bytecode manipulation framework
@@ -53,8 +57,7 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## libGDX (compile-time only)
+## libGDX（仅编译期）
 
-`sheep-loader`, `sheep-api` and examples compile against the public libGDX 1.10.0 API (lowest supported game runtime; compatible with the 1.13.0 runtime bundled in 2024 builds) (`Files`, `FileHandle`, Scene2D/Scene2D.UI; Apache License 2.0).
-libGDX classes are **not** bundled; at runtime they are provided by the user's own Age of History 3 installation.
-
+`sheep-loader`、`sheep-api` 及示例针对公开的 libGDX 1.10.0 API 编译（支持的最低游戏运行时；兼容 2024 构建中捆绑的 1.13.0 运行时）（`Files`、`FileHandle`、Scene2D/Scene2D.UI；Apache 许可证 2.0）。
+libGDX 类**不会**打包；运行时由用户自己的《历史时代 3》安装提供。

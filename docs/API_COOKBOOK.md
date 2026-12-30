@@ -1,4 +1,6 @@
-# Sheep API Cookbook（0.9.0）
+[中文](API_COOKBOOK.md) | [English](API_COOKBOOK.en.md)
+
+# Sheep API 实战手册（0.9.0）
 
 以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": "^0.9.0"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
 
@@ -26,7 +28,7 @@ String json = new String(ctx.readResource("data/table.json"), StandardCharsets.U
 String other = SheepApi.resources().readModUtf8("some.other.mod", "lang/en.properties");
 ```
 
-## 3. 可取消事件（before hook）
+## 3. 可取消事件（前置 Hook）
 
 ```java
 SheepApi.events().on(WarDeclareEvent.class, e -> {

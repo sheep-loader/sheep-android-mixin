@@ -1,3 +1,5 @@
+[中文](TESTING.md) | [English](TESTING.en.md)
+
 # Sheep Loader 1.0 验收清单（手动）
 
 自动测试只能证明静态/离线逻辑正确；本清单用于 1.0 发布前的实机验收。**不要自动启动游戏**，由测试者手动执行并记录结果。
@@ -13,7 +15,7 @@ python3 scripts/verify-release.py release/sheep-loader-<version>
 
 通过标准：
 - Maven 全部测试通过（含 `GameContractTest` 对三个构建的反射契约检查、`HookTransformerTest` / `AdapterGeneratorTest` 22 类 / 67 Hook、`ModManagerDataTest`、`ScriptRuntimeTest`、`NativeMenuButtonRegistryTest`、`RuleEngineTest`、`SelfTestTest`）。
-- `verify-release.py` 输出 `Release verification OK`，且包内**无** `examples/`、无游戏 class/资源。
+- `verify-release.py` 输出 `Release verification OK`，且包内**无** `examples/`、无游戏类或游戏资源。
 - 结果包 zip + `.sha256`、源码 zip + `.sha256` 生成。
 
 ## 1. 环境矩阵
@@ -48,7 +50,7 @@ python3 scripts/verify-release.py release/sheep-loader-<version>
 - [ ] `report` 生成包包含 `state/recovery.json`（存在时）、`reports/selftest-report.json`（运行过自测后）、`workshop.txt`；`doctor` 对 `recovery-needed` 给出提示。
 - [ ] 安装升级后 `.sheep/backup/state.json` 存在；`java -jar sheep-installer.jar rollback --game-dir <game>` 能恢复上一版并 `doctor` 通过。
 - [ ] 手动在 `.sheep/` 放置 `recovery-needed` 后，用 `sheep-play` 启动应自动进入安全模式（日志有 SAFE MODE），成功 ready 后 marker 被删除。
-- [ ] 游戏内 Mod Manager：Up/Dn 调整顺序会写 `config.json.order` 且下次启动生效；日志筛选框可过滤 latest.log；Self-Test 生成 `selftest-report.json` 且全部通过；Reload Data/Reload Scripts 后日志出现 reload 记录。
+- [ ] 游戏内 Mod 管理器：`Up`/`Dn` 调整顺序会写 `config.json.order` 且下次启动生效；日志筛选框可过滤 `latest.log`；`Self-Test` 生成 `selftest-report.json` 且全部通过；`Reload Data`/`Reload Scripts` 后日志出现重载记录。
 - [ ] `portable --game-dir <game> --payload <release>/payload --dry-run` 打印便携目录与命令，且游戏目录内未新增文件；实际启动（可选）能进入游戏。
 - [ ] `new-mod` 四种类型（data/script/code/mixin）生成后可 `check-mod` 通过（code/mixin 需 Maven 构建）。
 - [ ] `keygen` → `sign-mod <mod> --key ...` → `verify-mod <mod>` 成功；修改 mod 文件后 `verify-mod` 失败。
@@ -57,7 +59,7 @@ python3 scripts/verify-release.py release/sheep-loader-<version>
 - [ ] 脚本沙箱：脚本 mod 声明 `"scriptSandbox": true` 时 `Java.type('java.io.File')` 被拦截，`Sheep` 门面与白名单类可用；未声明时行为不变。
 - [ ] 无效 JSON 覆盖结果（例如 full-file 覆盖一个 `.json` 为非法内容）时 `preflight` 报 `invalid JSON overlay result`。
 
-## 3. PC 实机 smoke test（每个构建）
+## 3. PC 实机冒烟测试（每个构建）
 
 启动前清空或备份旧 `latest.log` 便于检查。
 
@@ -107,11 +109,11 @@ python3 scripts/verify-release.py release/sheep-loader-<version>
 
 ### 3.5 诊断与发布工具
 - [ ] `java -jar sheep-installer.jar preflight --game-dir <game>` 返回 0 并列出 overlay 目标；构造两个 mod 覆盖同一路径时报告 load-order conflict。
-- [ ] `java -jar sheep-installer.jar report --game-dir <game>` 生成 zip；解压检查 `report.txt`、`env.txt`、`status.txt`、`doctor.txt`、`overlay.txt`、`mods.txt`、`state/*`、`logs/*`、`adapters/index.txt` 均存在且内容合理；不应包含游戏 class/资源或密钥。
+- [ ] `java -jar sheep-installer.jar report --game-dir <game>` 生成 zip；解压检查 `report.txt`、`env.txt`、`status.txt`、`doctor.txt`、`overlay.txt`、`mods.txt`、`state/*`、`logs/*`、`adapters/index.txt` 均存在且内容合理；不应包含游戏类、游戏资源或密钥。
 - [ ] GUI 诊断页“导出诊断包”按钮成功生成并显示路径。
 - [ ] 手动把 `sheep-mod` 中的 `sheep-api.jar` 删除后（或在未安装目录）运行 `report`，报告仍能生成且明确说明缺失状态。
 - [ ] `check-mod`、`dump-overlay`、`explain-path` 对用户 mod 仍正常。
-- [ ] 手机端独立 GUI：`java -jar sheep-mobile-patcher.jar gui`（或 JAR 双击无参数）打开窗口，可选择 APK/输出/keystore，执行兼容性检查、改包并签名、`pack-mod` 转换；原 APK 不被修改。
+- [ ] 手机端独立 GUI：`java -jar sheep-mobile-patcher.jar gui`（或 JAR 双击无参数）打开窗口，可选择 APK/输出/密钥库，执行兼容性检查、改包并签名、`pack-mod` 转换；原 APK 不被修改。
 - [ ] `new-mod`、`keygen`、`sign-mod`、`verify-mod`、`install-mod`、`registry-install`、`import-workshop` CLI 按 `README` 示例运行通过。
 
 ## 4. 手机端验收（手机端随 1.0 发布时必做）
@@ -124,14 +126,14 @@ python3 scripts/verify-release.py release/sheep-loader-<version>
 - [ ] 脚本 mod（`scripts`）在手机端不会被加载，只记录错误并跳过，不崩溃；原始 Mixin/ASM 带 `mixins` 的 mod 被拒绝，错误信息提示用 `sheep-cli mobile pack-mod` 翻译。
 - [ ] 构建 `examples/example-mobile-mixin`（`mvn -q -pl examples/example-mobile-mixin -am package -DskipTests`），用 `java -jar sheep-mobile-patcher.jar pack-mod examples/example-mobile-mixin/target/example-mobile-mixin.jar -o example-mobile-mixin-android.jar` 翻译；输出 `mod.json` 无 `mixins`、含 `androidMixins: ["sheep-hooks.json"]` 与 `aoh3-android-*`，jar 内有 `classes.dex`、`sheep-hooks.json` 且无 `.class`。
 - [ ] 把翻译后的 `example-mobile-mixin-android.jar` 放入公共 mod 目录，启动日志出现 `Registered 1 translated Android Mixin hook(s)`，`latest.log` 出现 `[example-mobile-mixin] translated @Inject(RETURN) ran after AA_Game.create()`；`Game_Calendar.nextDays(I)` HEAD/RETURN handler 的实参捕获与异常隔离需在真机额外验证。
-- [ ] 翻译器拒绝 `@At("INVOKE")`、`@Redirect`、`@Shadow`、`@Overwrite`、`CallbackInfoReturnable`、`@Inject(cancellable=true)` 和固定映射外的方法，错误信息说明需要离线 DEX 织入/原生 ART Hook 后端（MVP 不支持）。
+- [ ] 翻译器拒绝 `@At("INVOKE")`、`@Redirect`、`@Shadow`、`@Overwrite`、`CallbackInfoReturnable`、`@Inject(cancellable=true)` 和固定映射外的方法，错误信息说明需要离线 DEX 织入/原生 ART Hook 后端（最小可行实现不支持）。
 - [ ] 在未授予权限/目录不存在/空目录时应用不崩溃，并给出可读提示。
 - [ ] 手机端工具签名密钥（默认 `~/.sheep/mobile/keystore.p12` + `keystore.properties`）在升级打包后保持不变，可覆盖安装旧版修改包。
-- [ ] 手机端不包含任何游戏 class/资源/JRE；发布包不包含示例/测试 mod（`examples/` 仅源码仓库），确认不分发游戏内容。
+- [ ] 手机端不包含任何游戏类、游戏资源或 JRE；发布包不包含示例/测试 mod（`examples/` 仅源码仓库），确认不分发游戏内容。
 
 ## 5. 通过标准
 
 - 所有“必测”环境 + 所有阻断项勾选通过；
 - 无新增崩溃/阻断 bug；`latest.log` 无未知 `[ERROR]`；
-- 发布包校验通过且 docs/CHANGELOG.md 与本清单已更新；
+- 发布包校验通过且 `docs/CHANGELOG.md` 与本清单已更新；
 - 才可将版本标记为 1.0.0（建议先打 1.0.0-rc.1 让社区小范围验证）。

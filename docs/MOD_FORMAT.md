@@ -1,5 +1,6 @@
-# Mod 格式（0.9.0）
+[中文](MOD_FORMAT.md) | [English](MOD_FORMAT.en.md)
 
+# Mod 格式（0.9.0）
 
 > `scripts/` 目录用于 JavaScript 脚本 mod（见 [SCRIPTING.md](SCRIPTING.md)），`rules/` 可用于声明式 JSON 规则（见 [RULES.md](RULES.md)）；它们与 `lib/`、`patches/`、`lang/` 一样不参与 overlay 覆盖。
 ## 1. 包形式
@@ -9,7 +10,7 @@
 1. **目录 mod**：`sheep-mod/<folder>/mod.json`，资源按游戏根目录结构放在同目录的任意相对路径下（如 `game/`、`gfx/`、`ui/`、`audio/`、`map/`、`settings/`、`saves/`、`statistics/`、`jre/` 或根目录文件 `selectedProvinces.txt`）；`patches/`、`lang/` 是保留的补丁/语言入口（见 `PATCH_FORMAT.md`、`LANGUAGE_FORMAT.md`）；代码/Mixin 放在 `lib/*.jar`。
 2. **JAR mod**：`sheep-mod/<name>.jar`，根部包含 `mod.json`；资源按游戏根目录结构放在 jar 根部条目；`patches/`、`lang/`、代码类和 Mixin 配置也位于 jar 根部。`META-INF/`、`lib/`、`*.class` 不会作为覆盖内容。
 3. 仅识别 **文件夹**（含 `mod.json`）和文件名以 `.jar` 结尾的 **JAR 包**；`xxx.jar.xxx`、`xxx.jar.bak`、`xxx.jar.disabled`、`xxx.jar.old` 等带额外后缀的文件不会被识别为 mod（即使内部含有 `mod.json`）。以 `.` 开头的目录/文件（包括 `.sheep/`）会被忽略；`config.json` 不是 mod。
-4. 没有 `mod.json` 的普通目录被忽略；没有 `mod.json` 的 `.jar` 记录 warning 并忽略。
+4. 没有 `mod.json` 的普通目录被忽略；没有 `mod.json` 的 `.jar` 记录警告并忽略。
 5. `.zip` 资源包不在 0.9.0 支持范围内。
 6. 安装器会自动放入 `sheep-mod/sheep-api.jar`（id `sheep.api`）；它本身是普通 mod，可被禁用或替换。
 
@@ -108,7 +109,7 @@
 
 ## 5. `config.json`
 
-路径：`sheep-mod/config.json`，可选。非法时记录 error 并使用默认空配置。
+路径：`sheep-mod/config.json`，可选。非法时记录错误并使用默认空配置。
 
 ```json
 {

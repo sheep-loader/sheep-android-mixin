@@ -1,3 +1,5 @@
+[中文](MOBILE.md) | [English](MOBILE.en.md)
+
 # Sheep Mobile（安卓端修改工具 + 手机运行时）0.9.0
 
 Sheep Mobile 由两部分组成：
@@ -22,12 +24,12 @@ java -jar sheep-mobile-patcher.jar          # 桌面上等价于 gui
 
 GUI 功能：
 
-- 选择原始 APK、输出 APK、手机 mod 目录、可选 keystore/密码/alias（留空使用默认 `~/.sheep/mobile/keystore.p12`）；
-- **1. Check compatibility**：显示包名/版本、PairIP、Hook 命中、缺失项与可修改性；
-- **2. Patch APK & sign**：后台线程执行改包与 v2 签名，完成后列出安装/授权/mod/log 步骤；
-- **Convert mod JAR -> DEX**：调用 `pack-mod` 将 JVM 代码 mod 转为 DEX jar；
-- **Open key folder**：打开默认签名密钥目录；界面提示会显示默认密钥路径。
-- 原 APK 永不被修改；失败/不兼容（PairIP active、已改过、缺必需 Hook）会阻止继续并在日志区显示原因。
+- 选择原始 APK、输出 APK、手机 mod 目录、可选密钥库/密码/别名（留空使用默认 `~/.sheep/mobile/keystore.p12`）；
+- **1. 检查兼容性**：显示包名/版本、PairIP、Hook 命中、缺失项与可修改性；
+- **2. 修改 APK 并签名**：后台线程执行改包与 v2 签名，完成后列出安装/授权/mod/日志步骤；
+- **转换 mod JAR 为 DEX**：调用 `pack-mod` 将 JVM 代码 mod 转为 DEX jar；
+- **打开密钥目录**：打开默认签名密钥目录；界面提示会显示默认密钥路径。
+- 原 APK 永不被修改；失败/不兼容（PairIP 仍启用、已改过、缺少必需 Hook）会阻止继续并在日志区显示原因。
 
 ### 1.1 检测 APK 兼容性
 
@@ -54,7 +56,7 @@ java -jar sheep-mobile-patcher.jar patch <游戏.apk> -o <输出.apk>
 | 选项 | 说明 |
 |---|---|
 | `-o, --output <apk>` | 输出路径；默认 `<输入>-sheep.apk`；不允许与输入相同 |
-| `--ks <keystore>` / `--ks-pass <pw>` / `--key-alias <alias>` | 使用已有 keystore；不传则使用工具默认密钥 `~/.sheep/mobile/keystore.p12`（首次运行自动用 `keytool` 生成 RSA 2048 自签名密钥） |
+| `--ks <keystore>` / `--ks-pass <pw>` / `--key-alias <alias>` | 使用已有密钥库；不传则使用工具默认密钥 `~/.sheep/mobile/keystore.p12`（首次运行自动用 `keytool` 生成 RSA 2048 自签名密钥） |
 | `--mod-dir <path>` | 手机上的 mod 目录，默认 `/storage/emulated/0/sheep-mod`；非默认值会写入 APK 的 `assets/sheep-mobile-dir.txt` |
 | `--dry-run` | 只做检查，不写输出 |
 
@@ -111,7 +113,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 0.9.0 共享基线在手机运行时同样可用：声明式规则（`mod.json` 的 `"rules"`，无需 JS）、`SheepApi.runSelfTest()`（写 `.sheep/reports/selftest-report.json`）、`SheepApi.reloadData()` / `LoaderContext.reloadData()` overlay 热重载、`LoaderContext.readResource()` 每 mod 资源读取、`SheepApi.mods()` 中包含内置 `sheep.api`。DEX 代码类本身不支持热重载。
 
-### 1.6 Mixin → Android 运行时 Hook（`pack-mod` 自动翻译，MVP）
+### 1.6 Mixin → Android 运行时 Hook（`pack-mod` 自动翻译，最小可行实现）
 
 原始 JVM Mixin mod（`mod.json` 带 `mixins`、jar 内是 `.class`）仍然**不能**直接在 Android ART 上运行：`ModResolver.resolveAndroid` 会拒绝它并提示先用 PC 侧 `pack-mod` 翻译。`pack-mod` 现在会自动识别 `mixins` 并调用 `sheep-android-mixin` 翻译器（第一阶段：固定 Hook 的 `event` 后端）：
 
@@ -143,11 +145,11 @@ java -jar sheep-mobile-patcher.jar pack-mod example-mobile-mixin.jar -o example-
 | `NewGame.initNewGame()V` | — | ✅ |
 | `Menu.actionElement(I)V` | ✅ | — |
 
-运行时 `AndroidMixinRuntime` 读取 `sheep-hooks.json`，用该 mod 的 `InMemoryDexClassLoader` 加载并绑定 handler（实例 handler 由运行时创建一次），按 `priority` 从高到低执行，单个 handler 抛异常只写日志并继续后续 hook，不中断游戏；`TAIL` 在事件后端等价于正常 `RETURN` 回调点。事件后端是只读的：handler 里修改参数只对同一分发链后续 hook 可见，不会改动原方法实参；`CallbackInfo.cancel()` 会记录 warning 并被忽略，不会阻止原方法执行。
+运行时 `AndroidMixinRuntime` 读取 `sheep-hooks.json`，用该 mod 的 `InMemoryDexClassLoader` 加载并绑定 handler（实例 handler 由运行时创建一次），按 `priority` 从高到低执行，单个 handler 抛异常只写日志并继续后续 hook，不中断游戏；`TAIL` 在事件后端等价于正常 `RETURN` 回调点。事件后端是只读的：handler 里修改参数只对同一分发链后续 hook 可见，不会改动原方法实参；`CallbackInfo.cancel()` 会记录警告并被忽略，不会阻止原方法执行。
 
-**MVP 明确不支持（翻译期直接报错，不会假装生效）**：
+**当前最小可行实现明确不支持（翻译期直接报错，不会假装生效）**：
 
-- `@Overwrite`、`@Redirect`、`@ModifyArg/@ModifyArgs/@ModifyVariable/@ModifyConstant`，以及 `@At("INVOKE"/"FIELD"/"NEW"...)` 等 mid-method 注入（需要后续离线 DEX 织入或原生 ART Hook 后端）；
+- `@Overwrite`、`@Redirect`、`@ModifyArg/@ModifyArgs/@ModifyVariable/@ModifyConstant`，以及 `@At("INVOKE"/"FIELD"/"NEW"...)` 等方法中间注入（需要后续离线 DEX 织入或原生 ART Hook 后端）；
 - `@Shadow` 字段/方法、`@Accessor`/`@Invoker`；
 - `CallbackInfoReturnable.setReturnValue(...)` 返回值修改；
 - `@Inject(cancellable = true)`（需要原生 ART Hook 后端）；
@@ -158,9 +160,9 @@ java -jar sheep-mobile-patcher.jar pack-mod example-mobile-mixin.jar -o example-
 
 ### 1.7 图形管理器
 
-`sheep-manager`（`java -jar sheep-installer.jar gui`）新增“手机端 / Mobile (Android)”页签：
+`sheep-manager`（`java -jar sheep-installer.jar gui`）新增“手机端（Android）”页签：
 
-- 选择游戏 APK、输出 APK、手机公共 mod 目录、可选 keystore 与密码；
+- 选择游戏 APK、输出 APK、手机公共 mod 目录、可选密钥库与密码；
 - 一键执行“检测兼容性 / 生成修改版 APK / 转换 mod jar”；
 - 修改工具在独立子进程中运行（默认 `-Xmx1g`，可用 `-Dsheep.mobile.heap=2g` 调整），结果显示在页签日志区。
 
@@ -181,7 +183,7 @@ java -jar sheep-mobile-patcher.jar pack-mod example-mobile-mixin.jar -o example-
 
 运行时还会调用 `SheepApiRuntime.onGameReady/onFrame/onShutdown/onDateChanged/onMonthChanged/onYearChanged`，等价于桌面 Mixin 的对应回调；`Scheduler.runOnMainThread` 在每帧 `render` 回调中排空队列。
 
-**平台能力矩阵（PC vs Android）**
+**平台能力矩阵（PC 与 Android）**
 
 | 能力 / 特性 | PC | Android | 说明 |
 |---|---|---|---|
@@ -189,7 +191,7 @@ java -jar sheep-mobile-patcher.jar pack-mod example-mobile-mixin.jar -o example-
 | 声明式 JSON 规则（`rules`） | ✅ | ✅ | 手机端仅对已接入 Hook 触发的事件生效；`cancel` 仅部分事件可用 |
 | Java API 代码 Mod | ✅ | ✅ | Android 需用 `pack-mod` 转 DEX jar 后加载 |
 | 脚本 Mod（`scripts` / `scriptSandbox`） | ✅ | ❌ | 仅 PC JVM 的 Nashorn；手机端记录错误并跳过 |
-| Mixin / ASM 任意字节码注入 | ✅ | ⚠️ | PC Agent + Mixin；Android 仅支持 `pack-mod` 翻译的固定 Hook `@Inject HEAD/RETURN/TAIL` 子集（1.6 节 MVP），mid-method/Overwrite/Shadow/取消/改返回值与任意方法仍不支持 |
+| Mixin / ASM 任意字节码注入 | ✅ | ⚠️ | PC Agent + Mixin；Android 仅支持 `pack-mod` 翻译的固定 Hook `@Inject HEAD/RETURN/TAIL` 子集（1.6 节最小可行实现），不支持方法中间注入、Overwrite、Shadow、取消、改返回值与任意方法 |
 | ASM 原生按钮注入（`NativeUi.addButton`） | ✅ | ❌ | 手机端可用共享 Scene2D `Ui` API |
 | Scene2D 自定义 UI（overlay / screen / 设置页） | ✅ | ⚠️ | 共享 API；手机端需真机验证渲染与输入 |
 | 原生 UI 桥接 / Mod Manager 面板 | ✅ | ⚠️ | 共享 API；手机端原生 View 映射需真机验证 |
@@ -202,7 +204,7 @@ java -jar sheep-mobile-patcher.jar pack-mod example-mobile-mixin.jar -o example-
 | 依赖内置 `sheep.api` | ✅ | ✅ | Android 自动满足 `dependencies.sheep.api` |
 | Steam 实机 / Android 真机验收 | ⚠️ 待手动验收 | ⚠️ 待真机验收 | 自动化测试通过，但未覆盖所有交互 |
 
-**不支持**：原始 Mixin 配置直接加载、mid-method `@Redirect/@ModifyArg/@At(INVOKE)`、`@Overwrite`、`@Shadow`、`@Accessor/@Invoker`、`CallbackInfoReturnable` 改返回值、`@Inject(cancellable=true)` 取消原方法以及固定映射之外的任意方法 Hook（ART 没有通用运行时类转换；`pack-mod` 翻译的 `@Inject HEAD/RETURN/TAIL` 子集见 1.6 节，原始 `mixins` mod 会被拒绝并提示翻译）、Nashorn JavaScript 脚本 mod（`scripts` / `scriptSandbox` 仅桌面 JVM 可用，缺失脚本引擎时只记录错误并跳过）、ASM 生成的原生按钮注入（`NativeMenuButtonRegistry` 仅桌面可用；普通 Scene2D `Ui` API 仍可用）、桌面 Steam 相关分支（Android 上 `CFG.isDesktop()` 为 false，本来不会执行）。`EconomyIncomeEvent` 依赖的桌面 Mixin 未在手机端接入。
+**不支持**：原始 Mixin 配置直接加载、方法中间注入（`@Redirect/@ModifyArg/@At(INVOKE)`）、`@Overwrite`、`@Shadow`、`@Accessor/@Invoker`、`CallbackInfoReturnable` 改返回值、`@Inject(cancellable=true)` 取消原方法以及固定映射之外的任意方法 Hook（ART 没有通用运行时类转换；`pack-mod` 翻译的 `@Inject HEAD/RETURN/TAIL` 子集见 1.6 节，原始 `mixins` mod 会被拒绝并提示翻译）、Nashorn JavaScript 脚本 mod（`scripts` / `scriptSandbox` 仅桌面 JVM 可用，缺失脚本引擎时只记录错误并跳过）、ASM 生成的原生按钮注入（`NativeMenuButtonRegistry` 仅桌面可用；普通 Scene2D `Ui` API 仍可用）、桌面 Steam 相关分支（Android 上 `CFG.isDesktop()` 为 false，本来不会执行）。`EconomyIncomeEvent` 依赖的桌面 Mixin 未在手机端接入。
 
 ---
 
@@ -254,5 +256,5 @@ taskset -c 0,1 env MAVEN_OPTS="-Xmx2g -XX:ActiveProcessorCount=2" \
 - 运行时 DEX 为单 DEX（约 0.35 MB），通过 `classesN.dex` 追加，不改变原 `classes.dex` 的方法数上限之外的约束。
 - 重签名默认使用工具自有密钥（`~/.sheep/mobile/keystore.p12`）；请保留该文件与 `keystore.properties`，否则无法覆盖安装以后用同一工具生成的更新版。
 - 公共目录方案依赖“所有文件访问”权限；Android 11+ 用户必须在系统设置中手动开启一次。若使用 `--mod-dir` 指向其它公共路径，同样需要该权限。
-- Mixin 翻译 MVP 只使用现有固定 33 个 DEX 包装点中的 13 个目标（`backend: "event"`），不是通用 ART Hook：mid-method 注入、`@Overwrite`/`@Shadow`、任意方法/构造器、取消原方法、修改参数/返回值都等待后续离线 DEX 织入后端与原生 ART Hook 运行时；翻译器对这些情况直接报错。
+- Mixin 翻译最小可行实现只使用现有固定 33 个 DEX 包装点中的 13 个目标（`backend: "event"`），不是通用 ART Hook：方法中间注入、`@Overwrite`/`@Shadow`、任意方法/构造器、取消原方法、修改参数/返回值都等待后续离线 DEX 织入后端与原生 ART Hook 运行时；翻译器对这些情况直接报错。
 - `AndroidMixinRuntime` 已在主机单元测试中覆盖注册/分发/优先级/异常隔离；尚未在 Android 真机上验证翻译后的 DEX handler 与反射绑定。发布前需要重建 `runtime.dex`（`scripts/build-mobile-runtime.sh`）并完成真机验收。

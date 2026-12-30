@@ -1,3 +1,7 @@
+[中文](pull_request_template.md) | [English](pull_request_template.en.md)
+
+# 拉取请求模板
+
 ## 变更说明
 
 <!-- 说明改了什么、为什么改。 -->
@@ -16,7 +20,7 @@
 ## 检查清单
 
 - [ ] 未提交构建产物（`target/`、`build/`、`release/`、`dist/`）
-- [ ] 未包含游戏文件、版权资源、私钥、token 或个人信息
-- [ ] 已同步更新相关文档（README / docs / CHANGELOG）
+- [ ] 未包含游戏文件、版权资源、私钥、访问令牌或个人信息
+- [ ] 已同步更新相关文档（`README.md` / `docs/` / `docs/CHANGELOG.md`）
 - [ ] 已阅读 `CONTRIBUTING.md`，并确认核心/路线改动已提前通知维护者
 - [ ] 已确认提交信息清晰且不包含敏感信息

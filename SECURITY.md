@@ -1,32 +1,28 @@
-# Security Policy
+[中文](SECURITY.md) | [English](SECURITY.en.md)
 
-## Supported versions
+# 安全策略
 
-Security fixes are provided for the latest published release of `Sheep Android Mixin`
-(see [Releases](https://github.com/sheep-loader/sheep-android-mixin/releases)). Older releases may be asked to upgrade before a
-fix can be verified.
+## 支持的版本
 
-## Reporting a vulnerability
+安全修复针对 `Sheep Android Mixin` 最新已发布的版本提供
+（见 [发布页](https://github.com/sheep-loader/sheep-android-mixin/releases)）。较旧的版本可能会被要求先升级，之后才能验证修复。
 
-Please do **not** open a public issue for security vulnerabilities. Use GitHub's
-private vulnerability reporting on the **Security** tab of this repository, or
-contact the maintainer `@sheep-mc` (QQ: `2138896671`) if private reporting is
-unavailable.
+## 报告漏洞
 
-Please include:
+请**不要**为安全漏洞公开提交议题。请使用本仓库“**安全**”选项卡中的 GitHub 私密漏洞报告功能；如果无法使用私密报告，请联系维护者 `@sheep-mc`（QQ：`2138896671`）。
 
-- affected version, release asset, and platform;
-- reproduction steps or a proof of concept;
-- impact assessment and any suggested fix.
+请附上：
 
-不要附加 APK、游戏二进制、游戏资源、个人签名 keystore 或未脱敏的路径。
+- 受影响的版本、发布资产和平台；
+- 复现步骤或概念验证；
+- 影响评估以及任何建议的修复方案。
 
-The maintainer will acknowledge the report as soon as possible and coordinate
-disclosure after a fix or mitigation is available.
+不要附加 APK、游戏二进制文件、游戏资源、个人签名密钥库或未脱敏的路径。
 
-## Scope
+维护者会尽快确认收到报告，并在修复或缓解措施可用后协调披露事宜。
 
-In scope: Mixin 翻译器、DEX Handler 重写与校验、AndroidMixinRuntime 分发/隔离、翻译产物格式、发布脚本与文档。
+## 范围
 
-Issues in the game itself, unrelated third-party mods, or user-modified release
-archives should be reported to their respective maintainers.
+在范围内：Mixin 翻译器、DEX Handler 重写与校验、AndroidMixinRuntime 分发与隔离、翻译产物格式、发布脚本与文档。
+
+游戏本体、无关的第三方 mod 或用户自行修改的发布压缩包中的问题，应向各自的维护者报告。

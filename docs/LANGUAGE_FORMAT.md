@@ -1,3 +1,5 @@
+[中文](LANGUAGE_FORMAT.md) | [English](LANGUAGE_FORMAT.en.md)
+
 # 语言覆盖格式（0.5.1）
 
 游戏语言由 libGDX `I18NBundle` 从 `game/languages/Bundle*.properties` 读取（UTF-8 的 `key = value` 文本）。0.2.1 增加了**按 key 合并的部分语言覆盖**，mod 不再需要复制整份语言文件。
@@ -32,7 +34,7 @@
 | `loading/<代码>.properties` | `game/languages/loading/Bundle_<代码>.properties` |
 
 - `<代码>` 只允许 `[A-Za-z0-9_]+`；`default`、`en`、`Bundle` 三个名称（在任意上述子目录中）都指向该目录的 `Bundle.properties`。
-- 只支持 `lang/` 顶层和 `civilizations/`、`loading/` 两个子目录；其它路径忽略并写 warning。
+- 只支持 `lang/` 顶层和 `civilizations/`、`loading/` 两个子目录；其它路径忽略并记录警告。
 - `lang/` 本身不会暴露到游戏根目录，只是加载器识别的覆盖入口。
 - 游戏已有语言代码见 `game/languages/Languages.txt` 与 `Bundle_*.properties`（如 `cn_sp`、`cn_tr`、`de`、`ja`、`ko`、`ru`、`sp`、`ptbr` 等）。
 - 要添加一份全新的语言包：提供 `lang/<新代码>.properties`（没有基础文件时会直接生成完整 bundle），并处理游戏语言选择列表（当前需要通过覆盖 `game/languages/Languages.txt` 或后续 API；仅放入 bundle 文件不会自动出现在语言选择菜单）。

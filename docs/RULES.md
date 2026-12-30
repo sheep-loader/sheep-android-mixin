@@ -1,3 +1,5 @@
+[中文](RULES.md) | [English](RULES.en.md)
+
 # Sheep 声明式规则（JSON，0.9.0）
 
 不想写 Java 或 JavaScript 也可以用 JSON 规则做玩法修改：规则 mod 是普通数据 mod，在 `mod.json` 中声明 `rules`，`sheep-api` 复用事件总线，在 `LoaderReadyEvent` 之前注册监听器。
@@ -54,7 +56,7 @@
 |---|---|
 | `id` | 规则名（日志用） |
 | `on` | 事件名，与 [SCRIPTING.md](SCRIPTING.md) 中的事件名一致（不区分大小写），例如 `turnStart`、`warDeclare`、`buildingQueue`、`battleCreated`、`aiDecision`、`peaceTreaty` |
-| `when` | 可选，事件对象字段条件；所有字段都必须匹配。字段通过事件的 getter（如 `civId()`）或同名字段反射读取 |
+| `when` | 可选，事件对象字段条件；所有字段都必须匹配。字段通过事件的读取方法（如 `civId()`）或同名字段反射读取 |
 | `chance` | 可选，0–1 概率（默认 1.0） |
 | `cancel` | 可选，`true` 时若事件实现 `Cancellable` 则调用 `cancel()` 阻止游戏动作（仅对可取消事件有效） |
 | `do` | 动作数组，按顺序执行（见下） |
@@ -85,7 +87,7 @@
 - 外交：`declareWar`（`attacker`, `defender`）、`makePeace`（`warKey`）、`addAlliance`/`removeAlliance`/`addTruce`/`removeTruce`/`addNonAggressionPact`/`addMilitaryAccess`/`addGuarantee`（`civA`, `civB`）、`addVassal`（`lord`, `vassal`）、`setRelation`（`civA`, `civB`, `value`）
 - 科技/贷款/厌战/时间：`setActiveResearch`（`civ`, `tech`）、`takeLoan`（`civ`）、`repayLoan`（`civ`, `index`）、`setWarWeariness`（`civ`, `value`）、`setGameSpeed`（`value`）、`advanceDays`（`days`）、`pauseGame`、`resumeGame`
 
-未知动作会记录 warning 并跳过。
+未知动作会记录警告并跳过。
 
 ## 4. 示例：取消玩家向某标签宣战
 
@@ -111,4 +113,4 @@
 
 - `sheep-installer.jar check-mod <rules-mod>` 可验证 `mod.json` 与依赖。
 - 启动日志前缀 `[rules:<modId>:<file>]` 显示加载数量、错误与动作失败。
-- 游戏内 Mod Manager（F10）的 **Reload Scripts** 会同时重载脚本与规则；`SheepApi.reloadRules()` 可只重载规则。
+- 游戏内 Mod 管理器（F10）的“重新加载脚本”按钮会同时重载脚本与规则；`SheepApi.reloadRules()` 可只重载规则。

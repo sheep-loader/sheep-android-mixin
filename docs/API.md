@@ -1,6 +1,8 @@
+[中文](API.md) | [English](API.en.md)
+
 # Sheep API 0.9.0
 
-> **Android（0.9.0）**：手机运行时内置本 API（与 PC 0.9.0 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`scripts` / `scriptSandbox` 仅桌面端可用）。PC 侧 `pack-mod` 可把方法级 `@Inject HEAD/RETURN/TAIL` 的 Mixin 子集自动翻译到现有固定 Hook（MVP；mid-method/`@Overwrite`/`@Shadow`/取消/改返回值/任意方法仍不支持，见 `docs/MOBILE.md` 1.6 节）。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，可声明 `"dependencies": {"sheep.api": "^0.9.0"}`（运行时自动满足）。**平台能力矩阵见 [PLATFORMS.md](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见 `docs/MOBILE.md`。
+> **Android（0.9.0）**：手机运行时内置本 API（与 PC 0.9.0 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`scripts` / `scriptSandbox` 仅桌面端可用）。PC 侧 `pack-mod` 可把方法级 `@Inject HEAD/RETURN/TAIL` 的 Mixin 子集自动翻译到现有固定 Hook（最小可行实现；方法中间注入/`@Overwrite`/`@Shadow`/取消/改返回值/任意方法仍不支持，见 `docs/MOBILE.md` 1.6 节）。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，可声明 `"dependencies": {"sheep.api": "^0.9.0"}`（运行时自动满足）。**平台能力矩阵见 [PLATFORMS.md](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见 `docs/MOBILE.md`。
 
 `sheep-api` 采用与 Fabric 类似的三层结构：
 
@@ -131,7 +133,7 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 | `NativeElementRightClickEvent(...)` | **可取消**：原版右键动作前 |
 | `NativeElementHoverEvent(rawMenuManager, rawElement, text, type)` | 悬停的原版元素变化时（离开时 `element()==null`） |
 
-#### 可取消（before）事件
+#### 可取消（前置）事件
 
 实现 `Cancellable`（`isCancelled()` / `cancel()`）；客户端调用 `cancel()` 后核心 Hook 提前返回，阻止游戏原方法执行：
 
@@ -320,7 +322,7 @@ Ui.settings().open(); // 直接打开设置中心（主线程）
 - 面板显示加载器/API/适配器版本、`sheep-mod` 路径、当前已安装 mod（id、版本、名称、来源包、loaded 状态）以及 `latest.log` 最近日志。
 - 可直接勾选/取消 mod（`sheep.api` 锁定启用）；更改写入 `sheep-mod/config.json` 的 `disabled` 数组并保留 `order` 与其他键，**下次启动生效**。`Ui.closeModManager()` / `Ui.isModManagerOpen()` 可程序化控制。
 - 主菜单 `Sheep` 工具栏始终存在内置 Mod Manager 按钮，并附带已注册的 `Ui.menuButtons()` 与 `Ui.settings()` 入口。
-- 0.9.0 增强：每个 mod 带 **Up/Dn** 按钮调整加载顺序（写入 `config.json.order`）；日志区带筛选框（按文本过滤 `latest.log`）；**Self-Test** 运行内置自测并写 `.sheep/reports/selftest-report.json`；**Reload Data** / **Reload Scripts** 热重载 overlay 与脚本/规则（开发模式 `SHEEP_DEV=1` 还绑定 F11/F12）。
+- 0.9.0 增强：每个 mod 带 **Up/Dn** 按钮调整加载顺序（写入 `config.json.order`）；日志区带筛选框（按文本过滤 `latest.log`）；**自测**（`Self-Test`）按钮运行内置自测并写 `.sheep/reports/selftest-report.json`；**重新加载数据**/**重新加载脚本**（`Reload Data` / `Reload Scripts`）热重载 overlay 与脚本/规则（开发模式 `SHEEP_DEV=1` 还绑定 F11/F12）。
 - `SheepApi` 新增：`runSelfTest()`、`reloadData()`、`reloadScripts()`、`reloadRules()`、`isDevMode()`；`LoaderContext` 新增 `reloadData()` / `isDevMode()`（默认实现，兼容旧加载器）。
 
 ---
@@ -360,14 +362,14 @@ Ui.settings().open(); // 直接打开设置中心（主线程）
 
 - `HookTransformerTest` 对三个支持构建（2024-10-21 / 2024-10-25 的 `aoh3.exe` 与 2026-12-19 Steam `game.jar`）的 **22 个目标类**执行 ASM 变换并用 `CheckClassAdapter` 校验。
 - `AdapterGeneratorTest` 校验三个构建的 **22 个目标类 / 67 条 Hook** 全部命中。
-- `GameContractTest` 使用 ASM 读取三个构建的 class 文件，校验 API 硬编码的所有类/字段/方法签名存在（含 `ScreenIds` 全字段、内容表类、Diplomacy/Vassal、科技/贷款、战斗/围城/法案/事件决策等）。
+- `GameContractTest` 使用 ASM 读取三个构建的类文件，校验 API 硬编码的所有类/字段/方法签名存在（含 `ScreenIds` 全字段、内容表类、Diplomacy/Vassal、科技/贷款、战斗/围城/法案/事件决策等）。
 - 以上均为离线静态校验，**未自动启动游戏**；实机交互仍由用户手动验证，完整清单见 [TESTING.md](TESTING.md)。
 - `sheep-installer.jar report`（或 GUI“导出诊断包”）生成包含环境/状态/doctor/overlay/mod 清单/日志尾部/适配器摘要的诊断 zip；0.9.0 起还包含 `workshop.txt`、恢复状态（`recovery.json`/`recovery-needed`）、备份状态与 `reports/selftest-report.json`。`preflight` 做 overlay 干跑、加载顺序冲突与 JSON 覆盖结果语法检查，并输出 OverlayEngine 诊断。
-- 0.9.0 工具链：`new-mod`、`install-mod`、`registry-install`、`import-workshop`、`keygen`、`sign-mod`、`verify-mod`、`portable`、`rollback`。详见证件 `README.md`。
+- 0.9.0 工具链：`new-mod`、`install-mod`、`registry-install`、`import-workshop`、`keygen`、`sign-mod`、`verify-mod`、`portable`、`rollback`。详见 `README.md`。
 
 ## 7. 已知限制
 
-- `Actions` 与部分 getter 仍通过反射调用游戏方法；游戏更新导致签名变化时需更新适配器或 API，`GameContractTest` 会提前发现签名漂移。
+- `Actions` 与部分读取方法仍通过反射调用游戏方法；游戏更新导致签名变化时需更新适配器或 API，`GameContractTest` 会提前发现签名漂移。
 - 事件目前覆盖生命周期、时间、经济、外交、建造、招兵、移动、省份归属/控制、科技、贷款、战斗创建/更新/起止、围城状态/进度、法案、事件决策/触发/结果、AI 更新与 6 类 AI 决策步骤、和平条约执行前；战斗兵种内部伤害结算、更多 AI 子决策、事件条件逐项求值等仍可通过 Mixin/后续 Hook 扩展。
 - 原生 UI 设置页仍是自定义 Scene2D 工具栏/设置中心；原生按钮注入已支持 `Button` 子类（`NativeUi.addButton` / `NativeMenu.addButton`），其他原生控件（复选框/滑块/输入框）仍建议用自定义 Scene2D overlay 或通过 Mixin 扩展。原生元素操作仍建议通过 `NativeUi.enqueue` 在主线程帧边界执行。
 - 热重载为数据/语言 overlay、脚本与声明式规则级别（`reloadData`/`reloadScripts`）；Java 类字节码与 Mixin 不支持运行时热替换，需要重启游戏。

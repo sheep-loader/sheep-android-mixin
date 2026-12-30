@@ -1,14 +1,16 @@
+[中文](README.md) | [English](README.en.md)
+
 # Sheep Android Mixin
 
-[![CI](https://github.com/sheep-loader/sheep-android-mixin/actions/workflows/ci.yml/badge.svg)](https://github.com/sheep-loader/sheep-android-mixin/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/sheep-loader/sheep-android-mixin)](https://github.com/sheep-loader/sheep-android-mixin/releases/latest)
-[![License](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
+[![持续集成](https://github.com/sheep-loader/sheep-android-mixin/actions/workflows/ci.yml/badge.svg)](https://github.com/sheep-loader/sheep-android-mixin/actions/workflows/ci.yml)
+[![发布](https://img.shields.io/github/v/release/sheep-loader/sheep-android-mixin)](https://github.com/sheep-loader/sheep-android-mixin/releases/latest)
+[![许可证](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
 
-**Android Mixin 翻译 MVP（基于 sheep-loader 0.9.0 Android 基线）**
+**Android Mixin 翻译最小可行实现（基于 sheep-loader 0.9.0 Android 基线）**
 
 本仓库是 `sheep-loader-android` 的独立开发仓库，专注一件事：**把 JVM 上的 Mixin Mod 在 PC 侧翻译成 Android 运行时能执行的 Hook，并让手机端加载器加载这些翻译产物。**
 
-- 最新发布：[GitHub Releases](https://github.com/sheep-loader/sheep-android-mixin/releases/latest)（发布资产 `sheep-android-mixin-<version>-translator.jar`、源码 zip 及 `.sha256`；本地 `release/` 仅用于开发构建，不提交到 git）
+- 最新发布：[GitHub 发布页](https://github.com/sheep-loader/sheep-android-mixin/releases/latest)（发布资产 `sheep-android-mixin-<version>-translator.jar`、源码压缩包及 `.sha256`；本地 `release/` 仅用于开发构建，不提交到 git）
 - 贡献要求：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全问题：[SECURITY.md](SECURITY.md) · 支持：[SUPPORT.md](SUPPORT.md) · 行为准则：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 它不是一个完整的 SpongePowered Mixin 运行时，也不是通用 ART Hook 引擎；目前实现的是第一阶段的**固定 Hook 事件后端**：只把常见方法级 `@Inject` 映射到手机端已有的 DEX 包装点。
@@ -79,11 +81,11 @@ PC 端负责翻译和校验，手机端只负责识别已翻译产物、注册 H
 - `@Overwrite`
 - `@Redirect`
 - `@ModifyArg` / `@ModifyArgs` / `@ModifyVariable` / `@ModifyConstant`
-- mid-method `@At("INVOKE"/"FIELD"/"NEW"/...)`
+- 方法中间注入 `@At("INVOKE"/"FIELD"/"NEW"/...)`
 - `@Shadow` 字段/方法
 - `@Accessor` / `@Invoker`
 - `CallbackInfoReturnable` / `setReturnValue(...)` 改返回值
-- `@Inject(cancellable = true)` 真正取消原方法（`CallbackInfo.cancel()` 在事件后端只记录 warning 并被忽略，不会阻止原方法）
+- `@Inject(cancellable = true)` 真正取消原方法（`CallbackInfo.cancel()` 在事件后端只记录警告并被忽略，不会阻止原方法）
 - 固定映射之外的任意方法/任意类
 - 在手机端直接加载原始 `mixins` 配置
 
@@ -114,7 +116,7 @@ bash scripts/package.sh
 bash scripts/build-mobile-runtime.sh
 ```
 
-发布由 `.github/workflows/release.yml` 在推送 `v*` tag 或手动触发时执行：运行测试、校验站点、打包并将 `release/sheep-android-mixin-<version>-translator.jar`（及 `.sha256`）与源码 zip 上传到 GitHub Release；CI 在每次 push/PR 时运行同一套测试与打包校验。
+发布由 `.github/workflows/release.yml` 在推送 `v*` 标签或手动触发时执行：运行测试、校验站点、打包并将 `release/sheep-android-mixin-<version>-translator.jar`（及 `.sha256`）与源码压缩包上传到 GitHub 发布页；持续集成在每次推送或拉取请求时运行同一套测试与打包校验。
 
 > `sheep-mobile-patcher/src/main/resources/sheep/mobile/runtime.dex` 是构建产物（被 `.gitignore` 忽略）。
 > 如果只运行 `mvn package` 而没运行 `scripts/build-mobile-runtime.sh`，需要先确保该文件存在或通过打包脚本生成，否则手机运行时不会包含最新的 `AndroidMixinRuntime` 和 Hook 分发逻辑。
@@ -159,7 +161,7 @@ Registered N translated Android Mixin hook(s) for mod <modId>
 
 ### 3.4 下载发布包
 
-从 [GitHub Releases](https://github.com/sheep-loader/sheep-android-mixin/releases/latest) 下载 `sheep-android-mixin-<version>-translator.jar` 与同名 `.sha256`，校验后直接运行 `java -jar sheep-android-mixin-<version>-translator.jar ...`（命令与上文 `sheep-mobile-patcher.jar` 相同）。
+从 [GitHub 发布页](https://github.com/sheep-loader/sheep-android-mixin/releases/latest) 下载 `sheep-android-mixin-<version>-translator.jar` 与同名 `.sha256`，校验后直接运行 `java -jar sheep-android-mixin-<version>-translator.jar ...`（命令与上文 `sheep-mobile-patcher.jar` 相同）。
 
 ---
 
@@ -198,7 +200,7 @@ Registered N translated Android Mixin hook(s) for mod <modId>
 
 后续可以按技术路线继续推进：
 
-1. 离线 DEX 织入后端，支持 mid-method `@Redirect/@ModifyArg/@At(INVOKE)`；
+1. 离线 DEX 织入后端，支持方法中间注入的 `@Redirect/@ModifyArg/@At(INVOKE)`；
 2. 原生 ART Hook 运行时，支持任意方法、`@Overwrite`、`@Shadow`、取消原方法和修改返回值/参数；
 3. 真机兼容性验证与更多固定 Hook 映射。
 

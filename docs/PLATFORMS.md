@@ -1,4 +1,6 @@
-# 平台能力矩阵（PC vs Android）
+[中文](PLATFORMS.md) | [English](PLATFORMS.en.md)
+
+# 平台能力矩阵（PC 与 Android）
 
 本表用于避免按 PC 文档写出手机端无法运行的 mod。函数表网页 `site/sheep-api/index.html` 的「平台能力矩阵」与此保持同步。
 
@@ -8,7 +10,7 @@
 | 声明式 JSON 规则（`rules`） | ✅ | ✅ | 手机端仅对已接入 Hook 触发的事件生效；`cancel` 仅部分事件可用 |
 | Java API 代码 Mod | ✅ | ✅ | Android 需用 `pack-mod` 转 DEX jar 后加载 |
 | 脚本 Mod（`scripts` / `scriptSandbox`） | ✅ | ❌ | 仅 PC JVM 的 Nashorn；手机端记录错误并跳过 |
-| Mixin / ASM 任意字节码注入 | ✅ | ⚠️ | PC Agent + Mixin；Android 仅支持 `pack-mod` 翻译的固定 Hook `@Inject HEAD/RETURN/TAIL` 子集（MVP，无 mid-method/Overwrite/Shadow/取消/改返回值/任意方法） |
+| Mixin / ASM 任意字节码注入 | ✅ | ⚠️ | PC Agent + Mixin；Android 仅支持 `pack-mod` 翻译的固定 Hook `@Inject HEAD/RETURN/TAIL` 子集（最小可行实现，不支持方法中间注入/Overwrite/Shadow/取消/改返回值/任意方法） |
 | ASM 原生按钮注入（`NativeUi.addButton`） | ✅ | ❌ | 手机端可用共享 Scene2D `Ui` API |
 | Scene2D 自定义 UI（overlay / screen / 设置页） | ✅ | ⚠️ | 共享 API；手机端需真机验证渲染与输入 |
 | 原生 UI 桥接 / Mod Manager 面板 | ✅ | ⚠️ | 共享 API；手机端原生 View 映射需真机验证 |
@@ -21,4 +23,4 @@
 | 依赖内置 `sheep.api` | ✅ | ✅ | Android 自动满足 `dependencies.sheep.api` |
 | Steam 实机 / Android 真机验收 | ⚠️ 待手动验收 | ⚠️ 待真机验收 | 自动化测试通过，但未覆盖所有交互 |
 
-> Android 端的修改工具与运行时位于独立仓库 `sheep-loader-android`；PC 发布包只包含桌面端加载器。Mixin 翻译流程与支持目标见 `docs/MOBILE.md` 1.6 节；尚未在 Android 真机验证翻译后的 DEX handler。
+> Android 端的修改工具与运行时位于本仓库（`sheep-mobile-patcher` / `sheep-mobile-runtime`）；PC 发布包只包含桌面端加载器。Mixin 翻译流程与支持目标见 `docs/MOBILE.md` 1.6 节；尚未在 Android 真机验证翻译后的 DEX handler。
